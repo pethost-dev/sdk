@@ -3312,7 +3312,7 @@ export class Sandboxes {
     this.#workspace = options.workspace;
     const identify: connect.Interceptor = (next) => (request) => {
       request.header.set("Authorization", `Bearer ${options.token}`);
-      request.header.set("User-Agent", "pethost-typescript/0.10.1");
+      request.header.set("User-Agent", "pethost-typescript/0.10.2");
       return next(request);
     };
     const transport = connectWeb.createConnectTransport({
@@ -3324,7 +3324,7 @@ export class Sandboxes {
     this.#sandboxService = connect.createClient(wire.SandboxService, transport);
 
     const named: connect.Interceptor = (next) => (request) => {
-      request.header.set("User-Agent", "pethost-typescript/0.10.1");
+      request.header.set("User-Agent", "pethost-typescript/0.10.2");
       return next(request);
     };
     this.#transportTo = (baseUrl) =>
