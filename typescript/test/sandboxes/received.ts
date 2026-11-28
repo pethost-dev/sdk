@@ -56,7 +56,7 @@ export const empty = {
   SandboxEvent: () => ({ eventId: "" }),
   LifecycleEvent: () => ({ diskGib: 0, stateMessage: "" }),
   CommandEvent: () => ({ commandId: "", command: "", durationMs: 0n }),
-  EgressEvent: () => ({ host: "", port: 0, allowed: false, connections: 0, bytesOut: 0n, bytesIn: 0n, secrets: [] }),
+  EgressEvent: () => ({ host: "", port: 0, allowed: false, connections: 0, bytesOut: 0n, bytesIn: 0n, secrets: [], allowEntry: "" }),
   PortEvent: () => ({ port: 0, requests: 0, serverErrors: 0, bytesIn: 0n, bytesOut: 0n }),
   AgentTurnEvent: () => ({ turnId: "", conversationId: "", prompt: "", inputTokens: 0n, outputTokens: 0n }),
   Template: () => ({ name: "", version: 0, failureMessage: "", builtIn: false, description: "", sizeBytes: 0n, base: "" }),
@@ -466,6 +466,7 @@ export const empty = {
   m.reads("EgressEvent.bytes_out", { bytesOut: -9007199254740993n }, { ...empty.EgressEvent(), bytesOut: -9007199254740993n });
   m.reads("EgressEvent.bytes_in", { bytesIn: -9007199254740993n }, { ...empty.EgressEvent(), bytesIn: -9007199254740993n });
   m.reads("EgressEvent.secrets", { secrets: ["secrets", ""] }, { ...empty.EgressEvent(), secrets: ["secrets", ""] });
+  m.reads("EgressEvent.allow_entry", { allowEntry: "allow_entry" }, { ...empty.EgressEvent(), allowEntry: "allow_entry" });
 }
 
 {

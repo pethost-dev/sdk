@@ -1606,13 +1606,13 @@ class MetricsPoint:
 class ListSandboxEventsResponse:
     """
     Attributes:
-        more: More events match than `limit`.
+        more: More events match than the page holds: `limit`, or the response's ~64 KiB.
     """
 
     events: Sequence[SandboxEvent] = ()
 
     more: bool = False
-    """More events match than `limit`."""
+    """More events match than the page holds: `limit`, or the response's ~64 KiB."""
 
     def to_dict(self) -> dict[str, Any]:
         """This message as the API's JSON has it, for `json.dumps`: a key is the API's name of a field, an
@@ -1884,6 +1884,9 @@ class EgressEvent:
     Attributes:
         host: The name it asked for (TLS SNI, HTTP Host or DNS), else the IP.
         secrets: The secrets swapped into its requests, by name.
+        allow_entry: Refused: the entry of Egress.allow that lets it reach this host on this port and no other
+            but the web's: a name alone on 80 or 443, which a domain means, else "host:port", an IPv6
+            address in brackets. Absent where it was allowed, or with no host.
     """
 
     host: str = ""
@@ -1901,6 +1904,12 @@ class EgressEvent:
 
     secrets: Sequence[str] = ()
     """The secrets swapped into its requests, by name."""
+
+    allow_entry: str = ""
+    """Refused: the entry of Egress.allow that lets it reach this host on this port and no other
+    but the web's: a name alone on 80 or 443, which a domain means, else "host:port", an IPv6
+    address in brackets. Absent where it was allowed, or with no host.
+    """
 
     def to_dict(self) -> dict[str, Any]:
         """This message as the API's JSON has it, for `json.dumps`: a key is the API's name of a field, an

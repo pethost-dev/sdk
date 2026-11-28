@@ -965,6 +965,7 @@ func fromWireHost(w *panelv1.Host) Host {
 		fromWireCertificateSource(w.GetCertificateSource()),
 		timeFromWire(w.GetCertificateExpireTime()),
 		w.GetUnavailableMessage(),
+		w.GetOwnDomain(),
 	}
 }
 
@@ -975,6 +976,7 @@ func toWireHost(v Host) *panelv1.Host {
 		CertificateSource:     nonZero(toWireCertificateSource(v.CertificateSource)),
 		CertificateExpireTime: timeToWire(v.CertificateExpireTime),
 		UnavailableMessage:    nonZero(v.UnavailableMessage),
+		OwnDomain:             nonZero(v.OwnDomain),
 	}
 	return b.Build()
 }

@@ -1249,6 +1249,7 @@ def host_from_wire(_w: _pb.Host) -> _t.Host:
         certificate_source=certificate_source_from_wire(_w.certificate_source),
         certificate_expire_time=_rt.time_from_wire(_w.certificate_expire_time) if _w.certificate_expire_time is not None else None,
         unavailable_message=_w.unavailable_message,
+        own_domain=_w.own_domain,
     )
 
 
@@ -1259,6 +1260,7 @@ def host_to_wire(_v: _t.Host) -> _pb.Host:
         certificate_source=certificate_source_to_wire(_v.certificate_source) if _v.certificate_source.value else None,
         certificate_expire_time=_rt.time_to_wire(_v.certificate_expire_time) if _v.certificate_expire_time is not None else None,
         unavailable_message=_v.unavailable_message or None,
+        own_domain=_v.own_domain or None,
     )
 
 

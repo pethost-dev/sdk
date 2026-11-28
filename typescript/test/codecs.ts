@@ -592,6 +592,7 @@ import * as p from "pethost";
   m.refuses("Host.certificate_source: a name newer than the SDK", { certificate_source: "NEWER_THAN_THE_SDK" }, "NEWER_THAN_THE_SDK");
   m.converts("Host.certificate_expire_time", { certificateExpireTime: { seconds: 1790000000n, nanos: 123000000 } }, { ...empty.Host(), certificateExpireTime: new Date(1790000000123) });
   m.converts("Host.unavailable_message", { unavailableMessage: "unavailable_message" }, { ...empty.Host(), unavailableMessage: "unavailable_message" });
+  m.converts("Host.own_domain", { ownDomain: true }, { ...empty.Host(), ownDomain: true });
 }
 
 {

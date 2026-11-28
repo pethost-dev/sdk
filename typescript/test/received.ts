@@ -50,7 +50,7 @@ export const empty = {
   EnvironmentVariable: () => ({ name: "", value: "", secret: false, sourceFile: "", fromEnvFileVariables: [], valueLeftOut: false }),
   Volume: () => ({ volume: "", sizeBytes: 0n, mountedBy: [], snapshotCount: 0, declared: false }),
   VolumeMountedBy: () => ({ service: "", containerPath: "" }),
-  Host: () => ({ host: "", url: "", unavailableMessage: "" }),
+  Host: () => ({ host: "", url: "", unavailableMessage: "", ownDomain: false }),
   Route: () => ({ host: "", path: "", service: "", port: 0, stripPath: false }),
   Operation: () => ({ operationId: "", failureMessage: "", madeCurrent: false, service: "", failedExitCode: 0, snapshotId: "", restoredVolumes: [], undoSnapshotId: "", archiveName: "", adjustments: [], changedPaths: [], changedPathCount: 0, filesKept: false, filesOperationId: "", databaseMemoryLimitBytes: 0n }),
   Snapshot: () => ({ snapshotId: "", sizeBytes: 0n, volumes: [] }),
@@ -633,6 +633,7 @@ export const empty = {
   m.reads("Host.certificate_source: a value newer than the SDK", { certificateSource: 9999 as w.CertificateSource }, { ...empty.Host(), certificateSource: 9999 });
   m.reads("Host.certificate_expire_time", { certificateExpireTime: { seconds: 1790000000n, nanos: 999600000 } }, { ...empty.Host(), certificateExpireTime: new Date(1790000000999) });
   m.reads("Host.unavailable_message", { unavailableMessage: "unavailable_message" }, { ...empty.Host(), unavailableMessage: "unavailable_message" });
+  m.reads("Host.own_domain", { ownDomain: true }, { ...empty.Host(), ownDomain: true });
 }
 
 {

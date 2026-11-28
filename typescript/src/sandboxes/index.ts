@@ -1348,7 +1348,7 @@ export const ListSandboxEventsRequest: JsonCodec<ListSandboxEventsRequest, ListS
 
 export interface ListSandboxEventsResponse {
   events: SandboxEvent[];
-  /** More events match than `limit`. */
+  /** More events match than the page holds: `limit`, or the response's ~64 KiB. */
   more: boolean;
 }
 
@@ -1483,6 +1483,12 @@ export interface EgressEvent {
   bytesIn: bigint;
   /** The secrets swapped into its requests, by name. */
   secrets: string[];
+  /**
+   * Refused: the entry of Egress.allow that lets it reach this host on this port and no other but
+   * the web's: a name alone on 80 or 443, which a domain means, else "host:port", an IPv6 address in
+   * brackets. Absent where it was allowed, or with no host.
+   */
+  allowEntry: string;
 }
 
 /** {@link EgressEvent} as the API's JSON, and back: {@link JsonCodec} says how. */
@@ -2552,7 +2558,8 @@ export type CreateLinkRequest = {
     }
   | {
       /**
-       * GET the URL: the file, or a directory as a .tar.
+       * GET the URL: the file, as application/octet-stream, or a directory as a .tar, as
+       * application/x-tar.
        *
        * `target`: at most one of `port`, `terminal`, `desktop`, `downloadPath`, `uploadPath`, `browser`.
        */
@@ -3312,7 +3319,7 @@ export class Sandboxes {
     this.#workspace = options.workspace;
     const identify: connect.Interceptor = (next) => (request) => {
       request.header.set("Authorization", `Bearer ${options.token}`);
-      request.header.set("User-Agent", "pethost-typescript/0.10.2");
+      request.header.set("User-Agent", "pethost-typescript/0.10.3");
       return next(request);
     };
     const transport = connectWeb.createConnectTransport({
@@ -3324,7 +3331,7 @@ export class Sandboxes {
     this.#sandboxService = connect.createClient(wire.SandboxService, transport);
 
     const named: connect.Interceptor = (next) => (request) => {
-      request.header.set("User-Agent", "pethost-typescript/0.10.2");
+      request.header.set("User-Agent", "pethost-typescript/0.10.3");
       return next(request);
     };
     this.#transportTo = (baseUrl) =>

@@ -908,6 +908,7 @@ def egress_event_from_wire(_w: _pb.EgressEvent) -> _t.EgressEvent:
         bytes_out=_w.bytes_out,
         bytes_in=_w.bytes_in,
         secrets=tuple(_w.secrets),
+        allow_entry=_w.allow_entry,
     )
 
 
@@ -920,6 +921,7 @@ def egress_event_to_wire(_v: _t.EgressEvent) -> _pb.EgressEvent:
         bytes_out=_v.bytes_out or None,
         bytes_in=_v.bytes_in or None,
         secrets=_rt.strings("EgressEvent.secrets", _v.secrets),
+        allow_entry=_v.allow_entry or None,
     )
 
 

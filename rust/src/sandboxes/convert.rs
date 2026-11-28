@@ -1983,6 +1983,7 @@ impl From<types::EgressEvent> for wire::EgressEvent {
             bytes_out,
             bytes_in,
             secrets,
+            allow_entry,
         } = message;
 
         Self {
@@ -1993,6 +1994,7 @@ impl From<types::EgressEvent> for wire::EgressEvent {
             bytes_out: self::present(bytes_out),
             bytes_in: self::present(bytes_in),
             secrets,
+            allow_entry: self::present(allow_entry),
             __buffa_unknown_fields: Default::default(),
         }
     }
@@ -2008,6 +2010,7 @@ impl From<wire::EgressEvent> for types::EgressEvent {
             bytes_out,
             bytes_in,
             secrets,
+            allow_entry,
             __buffa_unknown_fields: _,
         } = message;
 
@@ -2019,6 +2022,7 @@ impl From<wire::EgressEvent> for types::EgressEvent {
             bytes_out: bytes_out.unwrap_or_default(),
             bytes_in: bytes_in.unwrap_or_default(),
             secrets,
+            allow_entry: allow_entry.unwrap_or_default(),
         }
     }
 }

@@ -13592,7 +13592,7 @@ pub struct ListSandboxEventsResponseView<'a> {
         'a,
         super::super::__buffa::view::SandboxEventView<'a>,
     >,
-    /// More events match than `limit`.
+    /// More events match than the page holds: `limit`, or the response's ~64 KiB.
     ///
     /// Field 2: `more`
     pub more: ::core::option::Option<bool>,
@@ -13862,7 +13862,7 @@ impl ListSandboxEventsResponseOwnedView {
     ) -> &::buffa::RepeatedView<'_, super::super::__buffa::view::SandboxEventView<'_>> {
         &self.0.reborrow().events
     }
-    /// More events match than `limit`.
+    /// More events match than the page holds: `limit`, or the response's ~64 KiB.
     ///
     /// Field 2: `more`
     #[must_use]
@@ -15688,6 +15688,12 @@ pub struct EgressEventView<'a> {
     ///
     /// Field 7: `secrets`
     pub secrets: ::buffa::RepeatedView<'a, &'a str>,
+    /// Refused: the entry of Egress.allow that lets it reach this host on this port and no other
+    /// but the web's: a name alone on 80 or 443, which a domain means, else "host:port", an IPv6
+    /// address in brackets. Absent where it was allowed, or with no host.
+    ///
+    /// Field 8: `allow_entry`
+    pub allow_entry: ::core::option::Option<&'a str>,
     pub __buffa_unknown_fields: ::buffa::UnknownFieldsView<'a>,
 }
 impl<'a> ::buffa::MessageView<'a> for EgressEventView<'a> {
@@ -15762,6 +15768,13 @@ impl<'a> ::buffa::MessageView<'a> for EgressEventView<'a> {
                 )?;
                 view.bytes_in = Some(::buffa::types::decode_int64(&mut cur)?);
             }
+            8u32 => {
+                ::buffa::encoding::check_wire_type(
+                    tag,
+                    ::buffa::encoding::WireType::LengthDelimited,
+                )?;
+                view.allow_entry = Some(::buffa::types::borrow_str(&mut cur)?);
+            }
             7u32 => {
                 ::buffa::encoding::check_wire_type(
                     tag,
@@ -15802,6 +15815,7 @@ impl<'a> ::buffa::MessageView<'a> for EgressEventView<'a> {
             bytes_out: self.bytes_out,
             bytes_in: self.bytes_in,
             secrets: self.secrets.iter().map(|s| s.to_string()).collect(),
+            allow_entry: self.allow_entry.map(|s| s.to_string()),
             __buffa_unknown_fields: self.__buffa_unknown_fields.to_owned()?.into(),
             ..::core::default::Default::default()
         })
@@ -15832,6 +15846,9 @@ impl<'a> ::buffa::ViewEncode<'a> for EgressEventView<'a> {
             size += 1u64 + ::buffa::types::int64_encoded_len(v) as u64;
         }
         for v in &self.secrets {
+            size += 1u64 + ::buffa::types::string_encoded_len(v) as u64;
+        }
+        if let Some(ref v) = self.allow_entry {
             size += 1u64 + ::buffa::types::string_encoded_len(v) as u64;
         }
         size += self.__buffa_unknown_fields.encoded_len() as u64;
@@ -15865,6 +15882,9 @@ impl<'a> ::buffa::ViewEncode<'a> for EgressEventView<'a> {
         }
         for v in &self.secrets {
             ::buffa::types::put_string_field(7u32, v, buf);
+        }
+        if let Some(ref v) = self.allow_entry {
+            ::buffa::types::put_string_field(8u32, v, buf);
         }
         self.__buffa_unknown_fields.write_to(buf);
     }
@@ -15911,6 +15931,9 @@ impl<'__a> ::serde::Serialize for EgressEventView<'__a> {
         }
         if !self.secrets.is_empty() {
             __map.serialize_entry("secrets", &*self.secrets)?;
+        }
+        if let ::core::option::Option::Some(__v) = self.allow_entry {
+            __map.serialize_entry("allow_entry", __v)?;
         }
         __map.end()
     }
@@ -16041,6 +16064,15 @@ impl EgressEventOwnedView {
     #[must_use]
     pub fn secrets(&self) -> &::buffa::RepeatedView<'_, &'_ str> {
         &self.0.reborrow().secrets
+    }
+    /// Refused: the entry of Egress.allow that lets it reach this host on this port and no other
+    /// but the web's: a name alone on 80 or 443, which a domain means, else "host:port", an IPv6
+    /// address in brackets. Absent where it was allowed, or with no host.
+    ///
+    /// Field 8: `allow_entry`
+    #[must_use]
+    pub fn allow_entry(&self) -> ::core::option::Option<&'_ str> {
+        self.0.reborrow().allow_entry
     }
 }
 impl ::core::convert::From<::buffa::OwnedView<EgressEventView<'static>>>

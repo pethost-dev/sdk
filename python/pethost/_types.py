@@ -2694,6 +2694,9 @@ class Host:
             former apps_domain of this account moves by itself to the same name under the new one, within
             a minute of the change, unless the project's last deploy failed or another project has that
             name. Empty = it answers, or it is the person's own domain.
+        own_domain: A domain the person owns, outside the panel's domain and the machines' names: it answers
+            once its DNS points at Machine.hostname (a CNAME, an ALIAS at the apex). False = a name of
+            Pethost's: under Machine.apps_domain, or unavailable_message says why it answers nobody.
     """
 
     host: str = ""
@@ -2717,6 +2720,12 @@ class Host:
     former apps_domain of this account moves by itself to the same name under the new one, within
     a minute of the change, unless the project's last deploy failed or another project has that
     name. Empty = it answers, or it is the person's own domain.
+    """
+
+    own_domain: bool = False
+    """A domain the person owns, outside the panel's domain and the machines' names: it answers
+    once its DNS points at Machine.hostname (a CNAME, an ALIAS at the apex). False = a name of
+    Pethost's: under Machine.apps_domain, or unavailable_message says why it answers nobody.
     """
 
     def to_dict(self) -> dict[str, Any]:

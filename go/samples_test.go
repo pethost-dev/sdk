@@ -767,6 +767,7 @@ func sampleHost(s seed) Host {
 		CertificateSource:     plain[CertificateSource](s.at("pethost.panel.v1.Host.certificate_source")),
 		CertificateExpireTime: instant(s.at("pethost.panel.v1.Host.certificate_expire_time")),
 		UnavailableMessage:    plain[string](s.at("pethost.panel.v1.Host.unavailable_message")),
+		OwnDomain:             plain[bool](s.at("pethost.panel.v1.Host.own_domain")),
 	}
 }
 

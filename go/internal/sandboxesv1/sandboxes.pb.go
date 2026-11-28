@@ -7825,6 +7825,7 @@ type EgressEvent struct {
 	xxx_hidden_BytesOut    int64                  `protobuf:"varint,5,opt,name=bytes_out,json=bytesOut"`
 	xxx_hidden_BytesIn     int64                  `protobuf:"varint,6,opt,name=bytes_in,json=bytesIn"`
 	xxx_hidden_Secrets     []string               `protobuf:"bytes,7,rep,name=secrets"`
+	xxx_hidden_AllowEntry  *string                `protobuf:"bytes,8,opt,name=allow_entry,json=allowEntry"`
 	XXX_raceDetectHookData protoimpl.RaceDetectHookData
 	XXX_presence           [1]uint32
 	unknownFields          protoimpl.UnknownFields
@@ -7908,38 +7909,53 @@ func (x *EgressEvent) GetSecrets() []string {
 	return nil
 }
 
+func (x *EgressEvent) GetAllowEntry() string {
+	if x != nil {
+		if x.xxx_hidden_AllowEntry != nil {
+			return *x.xxx_hidden_AllowEntry
+		}
+		return ""
+	}
+	return ""
+}
+
 func (x *EgressEvent) SetHost(v string) {
 	x.xxx_hidden_Host = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 7)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 8)
 }
 
 func (x *EgressEvent) SetPort(v int32) {
 	x.xxx_hidden_Port = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 7)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 8)
 }
 
 func (x *EgressEvent) SetAllowed(v bool) {
 	x.xxx_hidden_Allowed = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 7)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 8)
 }
 
 func (x *EgressEvent) SetConnections(v int32) {
 	x.xxx_hidden_Connections = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 7)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 8)
 }
 
 func (x *EgressEvent) SetBytesOut(v int64) {
 	x.xxx_hidden_BytesOut = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 7)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 8)
 }
 
 func (x *EgressEvent) SetBytesIn(v int64) {
 	x.xxx_hidden_BytesIn = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 7)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 8)
 }
 
 func (x *EgressEvent) SetSecrets(v []string) {
 	x.xxx_hidden_Secrets = v
+}
+
+func (x *EgressEvent) SetAllowEntry(v string) {
+	x.xxx_hidden_AllowEntry = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 7, 8)
 }
 
 func (x *EgressEvent) HasHost() bool {
@@ -7984,6 +8000,13 @@ func (x *EgressEvent) HasBytesIn() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 5)
 }
 
+func (x *EgressEvent) HasAllowEntry() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 7)
+}
+
 func (x *EgressEvent) ClearHost() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
 	x.xxx_hidden_Host = nil
@@ -8014,6 +8037,11 @@ func (x *EgressEvent) ClearBytesIn() {
 	x.xxx_hidden_BytesIn = 0
 }
 
+func (x *EgressEvent) ClearAllowEntry() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 7)
+	x.xxx_hidden_AllowEntry = nil
+}
+
 type EgressEvent_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
@@ -8024,6 +8052,10 @@ type EgressEvent_builder struct {
 	BytesOut    *int64
 	BytesIn     *int64
 	Secrets     []string
+	// Refused: the entry of Egress.allow that lets it reach this host on this port and no other
+	// but the web's: a name alone on 80 or 443, which a domain means, else "host:port", an IPv6
+	// address in brackets. Absent where it was allowed, or with no host.
+	AllowEntry *string
 }
 
 func (b0 EgressEvent_builder) Build() *EgressEvent {
@@ -8031,30 +8063,34 @@ func (b0 EgressEvent_builder) Build() *EgressEvent {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.Host != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 7)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 8)
 		x.xxx_hidden_Host = b.Host
 	}
 	if b.Port != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 7)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 8)
 		x.xxx_hidden_Port = *b.Port
 	}
 	if b.Allowed != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 7)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 8)
 		x.xxx_hidden_Allowed = *b.Allowed
 	}
 	if b.Connections != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 7)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 8)
 		x.xxx_hidden_Connections = *b.Connections
 	}
 	if b.BytesOut != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 7)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 8)
 		x.xxx_hidden_BytesOut = *b.BytesOut
 	}
 	if b.BytesIn != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 7)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 8)
 		x.xxx_hidden_BytesIn = *b.BytesIn
 	}
 	x.xxx_hidden_Secrets = b.Secrets
+	if b.AllowEntry != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 8)
+		x.xxx_hidden_AllowEntry = b.AllowEntry
+	}
 	return m0
 }
 
@@ -16304,7 +16340,7 @@ type createLinkRequest_Desktop struct {
 }
 
 type createLinkRequest_DownloadPath struct {
-	DownloadPath string `protobuf:"bytes,5,opt,name=download_path,json=downloadPath,oneof"` // GET the URL: the file, or a directory as a .tar.
+	DownloadPath string `protobuf:"bytes,5,opt,name=download_path,json=downloadPath,oneof"` // GET the URL: the file, as application/octet-stream, or a directory as a .tar, as application/x-tar.
 }
 
 type createLinkRequest_UploadPath struct {
@@ -20018,7 +20054,7 @@ const file_v1_sandboxes_proto_rawDesc = "" +
 	"\vduration_ms\x18\x05 \x01(\x03R\n" +
 	"durationMs\x12>\n" +
 	"\n" +
-	"started_by\x18\x06 \x01(\x0e2\x1f.pethost.sandboxes.v1.StartedByR\tstartedBy\"\xc3\x01\n" +
+	"started_by\x18\x06 \x01(\x0e2\x1f.pethost.sandboxes.v1.StartedByR\tstartedBy\"\xe4\x01\n" +
 	"\vEgressEvent\x12\x12\n" +
 	"\x04host\x18\x01 \x01(\tR\x04host\x12\x12\n" +
 	"\x04port\x18\x02 \x01(\x05R\x04port\x12\x18\n" +
@@ -20026,7 +20062,9 @@ const file_v1_sandboxes_proto_rawDesc = "" +
 	"\vconnections\x18\x04 \x01(\x05R\vconnections\x12\x1b\n" +
 	"\tbytes_out\x18\x05 \x01(\x03R\bbytesOut\x12\x19\n" +
 	"\bbytes_in\x18\x06 \x01(\x03R\abytesIn\x12\x18\n" +
-	"\asecrets\x18\a \x03(\tR\asecrets\"\x98\x01\n" +
+	"\asecrets\x18\a \x03(\tR\asecrets\x12\x1f\n" +
+	"\vallow_entry\x18\b \x01(\tR\n" +
+	"allowEntry\"\x98\x01\n" +
 	"\tPortEvent\x12\x12\n" +
 	"\x04port\x18\x01 \x01(\x05R\x04port\x12\x1a\n" +
 	"\brequests\x18\x02 \x01(\x05R\brequests\x12#\n" +

@@ -17911,6 +17911,16 @@ pub struct Host {
         skip_serializing_if = "::core::option::Option::is_none"
     )]
     pub unavailable_message: ::core::option::Option<::buffa::alloc::string::String>,
+    /// A domain the person owns, outside the panel's domain and the machines' names: it answers
+    /// once its DNS points at Machine.hostname (a CNAME, an ALIAS at the apex). False = a name of
+    /// Pethost's: under Machine.apps_domain, or unavailable_message says why it answers nobody.
+    ///
+    /// Field 6: `own_domain`
+    #[serde(
+        rename = "own_domain",
+        skip_serializing_if = "::core::option::Option::is_none"
+    )]
+    pub own_domain: ::core::option::Option<bool>,
     #[serde(skip)]
     #[doc(hidden)]
     pub __buffa_unknown_fields: ::buffa::UnknownFields,
@@ -17923,6 +17933,7 @@ impl ::core::fmt::Debug for Host {
             .field("certificate_source", &self.certificate_source)
             .field("certificate_expire_time", &self.certificate_expire_time)
             .field("unavailable_message", &self.unavailable_message)
+            .field("own_domain", &self.own_domain)
             .finish()
     }
 }
@@ -17971,6 +17982,13 @@ impl Host {
         self.unavailable_message = Some(value.into());
         self
     }
+    #[must_use = "with_* setters return `self` by value; assign or chain the result"]
+    #[inline]
+    ///Sets [`Self::own_domain`] to `Some(value)`, consuming and returning `self`.
+    pub fn with_own_domain(mut self, value: bool) -> Self {
+        self.own_domain = Some(value);
+        self
+    }
 }
 ::buffa::impl_default_instance!(Host);
 impl ::buffa::MessageName for Host {
@@ -18012,6 +18030,9 @@ impl ::buffa::Message for Host {
         if let Some(ref v) = self.unavailable_message {
             size += 1u64 + ::buffa::types::string_encoded_len(v) as u64;
         }
+        if self.own_domain.is_some() {
+            size += 1u64 + ::buffa::types::BOOL_ENCODED_LEN as u64;
+        }
         size += self.__buffa_unknown_fields.encoded_len() as u64;
         ::buffa::saturate_size(size)
     }
@@ -18041,6 +18062,9 @@ impl ::buffa::Message for Host {
         }
         if let Some(ref v) = self.unavailable_message {
             ::buffa::types::put_string_field(5u32, v, buf);
+        }
+        if let Some(v) = self.own_domain {
+            ::buffa::types::put_bool_field(6u32, v, buf);
         }
         self.__buffa_unknown_fields.write_to(buf);
     }
@@ -18107,6 +18131,15 @@ impl ::buffa::Message for Host {
                     buf,
                 )?;
             }
+            6u32 => {
+                ::buffa::encoding::check_wire_type(
+                    tag,
+                    ::buffa::encoding::WireType::Varint,
+                )?;
+                self.own_domain = ::core::option::Option::Some(
+                    ::buffa::types::decode_bool(buf)?,
+                );
+            }
             _ => {
                 self.__buffa_unknown_fields
                     .push(::buffa::encoding::decode_unknown_field(tag, buf, ctx)?);
@@ -18120,6 +18153,7 @@ impl ::buffa::Message for Host {
         self.certificate_source = ::core::option::Option::None;
         self.certificate_expire_time = ::buffa::MessageField::none();
         self.unavailable_message = ::core::option::Option::None;
+        self.own_domain = ::core::option::Option::None;
         self.__buffa_unknown_fields.clear();
     }
 }

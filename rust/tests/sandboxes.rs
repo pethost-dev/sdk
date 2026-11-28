@@ -884,6 +884,7 @@ mod samples {
             message.bytes_out = states::plain(k, -(i64::from(states::number(5, k)) << 44));
             message.bytes_in = states::plain(k, -(i64::from(states::number(6, k)) << 44));
             message.secrets = states::many(k, [states::text("secrets", k), states::text("secrets", k + 1)]);
+            message.allow_entry = states::plain(k, states::text("allow_entry", k));
         })
     }
 
@@ -2442,6 +2443,7 @@ mod on_wire {
             bytes_out: states::present(states::plain(k, -(i64::from(states::number(5, k)) << 44))),
             bytes_in: states::present(states::plain(k, -(i64::from(states::number(6, k)) << 44))),
             secrets: states::many(k, [states::text("secrets", k), states::text("secrets", k + 1)]),
+            allow_entry: states::present(states::plain(k, states::text("allow_entry", k))),
             ..Default::default()
         };
         if received && k % 2 == 1 {
@@ -6739,6 +6741,7 @@ fn egress_event_is_json() {
         "bytes_out",
         "bytes_in",
         "secrets",
+        "allow_entry",
     ];
     a_message_is_json(2, &names, samples::egress_event, on_wire::egress_event);
 }

@@ -819,6 +819,7 @@ func sampleEgressEvent(s seed) EgressEvent {
 		BytesOut:    plain[int64](s.at("pethost.sandboxes.v1.EgressEvent.bytes_out")),
 		BytesIn:     plain[int64](s.at("pethost.sandboxes.v1.EgressEvent.bytes_in")),
 		Secrets:     list(s.at("pethost.sandboxes.v1.EgressEvent.secrets"), scalar[string]),
+		AllowEntry:  plain[string](s.at("pethost.sandboxes.v1.EgressEvent.allow_entry")),
 	}
 }
 

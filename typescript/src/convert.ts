@@ -1292,6 +1292,7 @@ export function fromHost(m: w.Host): p.Host {
     certificateSource: known(fromCertificateSource, m.certificateSource),
     certificateExpireTime: m.certificateExpireTime && toDate(m.certificateExpireTime),
     unavailableMessage: m.unavailableMessage,
+    ownDomain: m.ownDomain,
   });
 }
 
@@ -1302,6 +1303,7 @@ export function toHost(m: p.Host): MessageInitShape<typeof w.HostSchema> {
     certificateSource: numbered(toCertificateSource, m.certificateSource),
     certificateExpireTime: m.certificateExpireTime && toTimestamp(m.certificateExpireTime),
     unavailableMessage: m.unavailableMessage || undefined,
+    ownDomain: m.ownDomain || undefined,
   } satisfies Fields<w.Host>;
 }
 

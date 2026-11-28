@@ -549,7 +549,7 @@ pub struct ListSandboxEventsRequest {
 #[non_exhaustive]
 pub struct ListSandboxEventsResponse {
     pub events: ::std::vec::Vec<SandboxEvent>,
-    /// More events match than `limit`.
+    /// More events match than the page holds: `limit`, or the response's \~64 KiB.
     pub more: bool,
 }
 
@@ -660,6 +660,8 @@ pub struct EgressEvent {
     pub bytes_in: i64,
     /// The secrets swapped into its requests, by name.
     pub secrets: ::std::vec::Vec<::std::string::String>,
+    /// Refused: the entry of [`Egress::allow`](crate::sandboxes::types::Egress::allow) that lets it reach this host on this port and no other but the web's: a name alone on 80 or 443, which a domain means, else \"host:port\", an IPv6 address in brackets. Absent where it was allowed, or with no host.
+    pub allow_entry: ::std::string::String,
 }
 
 /// Requests to one of its ports in one minute. A minute keeps 200 ports apart: the requests to any more are counted together, in one event with port 0.
@@ -1351,7 +1353,7 @@ pub enum CreateLinkRequestTarget {
     Port(u32),
     Terminal(TerminalLink),
     Desktop(DesktopLink),
-    /// GET the URL: the file, or a directory as a .tar.
+    /// GET the URL: the file, as application/octet-stream, or a directory as a .tar, as application/x-tar.
     DownloadPath(::std::string::String),
     /// PUT the file's bytes to the URL; missing directories are made.
     UploadPath(::std::string::String),

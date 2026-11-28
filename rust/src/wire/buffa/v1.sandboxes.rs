@@ -11959,7 +11959,7 @@ pub struct ListSandboxEventsResponse {
         deserialize_with = "::buffa::json_helpers::null_as_default"
     )]
     pub events: ::buffa::alloc::vec::Vec<SandboxEvent>,
-    /// More events match than `limit`.
+    /// More events match than the page holds: `limit`, or the response's ~64 KiB.
     ///
     /// Field 2: `more`
     #[serde(rename = "more", skip_serializing_if = "::core::option::Option::is_none")]
@@ -13574,6 +13574,16 @@ pub struct EgressEvent {
         deserialize_with = "::buffa::json_helpers::null_as_default"
     )]
     pub secrets: ::buffa::alloc::vec::Vec<::buffa::alloc::string::String>,
+    /// Refused: the entry of Egress.allow that lets it reach this host on this port and no other
+    /// but the web's: a name alone on 80 or 443, which a domain means, else "host:port", an IPv6
+    /// address in brackets. Absent where it was allowed, or with no host.
+    ///
+    /// Field 8: `allow_entry`
+    #[serde(
+        rename = "allow_entry",
+        skip_serializing_if = "::core::option::Option::is_none"
+    )]
+    pub allow_entry: ::core::option::Option<::buffa::alloc::string::String>,
     #[serde(skip)]
     #[doc(hidden)]
     pub __buffa_unknown_fields: ::buffa::UnknownFields,
@@ -13588,6 +13598,7 @@ impl ::core::fmt::Debug for EgressEvent {
             .field("bytes_out", &self.bytes_out)
             .field("bytes_in", &self.bytes_in)
             .field("secrets", &self.secrets)
+            .field("allow_entry", &self.allow_entry)
             .finish()
     }
 }
@@ -13644,6 +13655,16 @@ impl EgressEvent {
         self.bytes_in = Some(value);
         self
     }
+    #[must_use = "with_* setters return `self` by value; assign or chain the result"]
+    #[inline]
+    ///Sets [`Self::allow_entry`] to `Some(value)`, consuming and returning `self`.
+    pub fn with_allow_entry(
+        mut self,
+        value: impl Into<::buffa::alloc::string::String>,
+    ) -> Self {
+        self.allow_entry = Some(value.into());
+        self
+    }
 }
 ::buffa::impl_default_instance!(EgressEvent);
 impl ::buffa::MessageName for EgressEvent {
@@ -13686,6 +13707,9 @@ impl ::buffa::Message for EgressEvent {
         for v in &self.secrets {
             size += 1u64 + ::buffa::types::string_encoded_len(v) as u64;
         }
+        if let Some(ref v) = self.allow_entry {
+            size += 1u64 + ::buffa::types::string_encoded_len(v) as u64;
+        }
         size += self.__buffa_unknown_fields.encoded_len() as u64;
         ::buffa::saturate_size(size)
     }
@@ -13716,6 +13740,9 @@ impl ::buffa::Message for EgressEvent {
         }
         for v in &self.secrets {
             ::buffa::types::put_string_field(7u32, v, buf);
+        }
+        if let Some(ref v) = self.allow_entry {
+            ::buffa::types::put_string_field(8u32, v, buf);
         }
         self.__buffa_unknown_fields.write_to(buf);
     }
@@ -13796,6 +13823,18 @@ impl ::buffa::Message for EgressEvent {
                 )?;
                 self.secrets.push(__elem);
             }
+            8u32 => {
+                ::buffa::encoding::check_wire_type(
+                    tag,
+                    ::buffa::encoding::WireType::LengthDelimited,
+                )?;
+                ::buffa::types::merge_string(
+                    self
+                        .allow_entry
+                        .get_or_insert_with(::buffa::alloc::string::String::new),
+                    buf,
+                )?;
+            }
             _ => {
                 self.__buffa_unknown_fields
                     .push(::buffa::encoding::decode_unknown_field(tag, buf, ctx)?);
@@ -13811,6 +13850,7 @@ impl ::buffa::Message for EgressEvent {
         self.bytes_out = ::core::option::Option::None;
         self.bytes_in = ::core::option::Option::None;
         self.secrets.clear();
+        self.allow_entry = ::core::option::Option::None;
         self.__buffa_unknown_fields.clear();
     }
 }

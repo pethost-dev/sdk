@@ -787,6 +787,10 @@ type Host struct {
 	// a minute of the change, unless the project's last deploy failed or another project has that
 	// name. Empty = it answers, or it is the person's own domain.
 	UnavailableMessage string
+	// A domain the person owns, outside the panel's domain and the machines' names: it answers
+	// once its DNS points at [Machine.Hostname] (a CNAME, an ALIAS at the apex). False = a name of
+	// Pethost's: under [Machine.AppsDomain], or UnavailableMessage says why it answers nobody.
+	OwnDomain bool
 }
 
 // An x-pethost route: requests for Host under Path go to Port of Service. The field names are

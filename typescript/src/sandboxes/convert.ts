@@ -1114,6 +1114,7 @@ export function fromEgressEvent(m: w.EgressEvent): p.EgressEvent {
     bytesOut: m.bytesOut,
     bytesIn: m.bytesIn,
     secrets: m.secrets,
+    allowEntry: m.allowEntry,
   });
 }
 
@@ -1126,6 +1127,7 @@ export function toEgressEvent(m: p.EgressEvent): MessageInitShape<typeof w.Egres
     bytesOut: m.bytesOut || undefined,
     bytesIn: m.bytesIn || undefined,
     secrets: m.secrets && [...m.secrets],
+    allowEntry: m.allowEntry || undefined,
   } satisfies Fields<w.EgressEvent>;
 }
 

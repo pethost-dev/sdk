@@ -581,7 +581,7 @@ type ListSandboxEventsRequest struct {
 // ListSandboxEventsResponse is the response of [Client.ListSandboxEvents].
 type ListSandboxEventsResponse struct {
 	Events []SandboxEvent
-	// More events match than `limit`.
+	// More events match than the page holds: `limit`, or the response's ~64 KiB.
 	More bool
 }
 
@@ -667,6 +667,10 @@ type EgressEvent struct {
 	BytesIn     int64
 	// The secrets swapped into its requests, by name.
 	Secrets []string
+	// Refused: the entry of [Egress.Allow] that lets it reach this host on this port and no other
+	// but the web's: a name alone on 80 or 443, which a domain means, else "host:port", an IPv6
+	// address in brackets. Absent where it was allowed, or with no host.
+	AllowEntry string
 }
 
 // Requests to one of its ports in one minute. A minute keeps 200 ports apart: the requests to
@@ -1288,7 +1292,8 @@ type CreateLinkDesktop DesktopLink
 
 // CreateLinkDownloadPath is a member of [CreateLinkTarget].
 //
-// GET the URL: the file, or a directory as a .tar.
+// GET the URL: the file, as application/octet-stream, or a directory as a .tar, as
+// application/x-tar.
 type CreateLinkDownloadPath string
 
 // CreateLinkUploadPath is a member of [CreateLinkTarget].

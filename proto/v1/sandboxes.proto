@@ -982,7 +982,7 @@ message ListSandboxEventsRequest {
 
 message ListSandboxEventsResponse {
   repeated SandboxEvent events = 1;
-  bool more = 2; // More events match than `limit`.
+  bool more = 2; // More events match than the page holds: `limit`, or the response's ~64 KiB.
 }
 
 message WatchSandboxEventsRequest {
@@ -1056,6 +1056,10 @@ message EgressEvent {
   int64 bytes_out = 5;
   int64 bytes_in = 6;
   repeated string secrets = 7; // The secrets swapped into its requests, by name.
+  // Refused: the entry of Egress.allow that lets it reach this host on this port and no other
+  // but the web's: a name alone on 80 or 443, which a domain means, else "host:port", an IPv6
+  // address in brackets. Absent where it was allowed, or with no host.
+  string allow_entry = 8;
 }
 
 // Requests to one of its ports in one minute. A minute keeps 200 ports apart: the requests to
@@ -1549,7 +1553,7 @@ message CreateLinkRequest {
     uint32 port = 2;
     TerminalLink terminal = 3;
     DesktopLink desktop = 4;
-    string download_path = 5; // GET the URL: the file, or a directory as a .tar.
+    string download_path = 5; // GET the URL: the file, as application/octet-stream, or a directory as a .tar, as application/x-tar.
     string upload_path = 6; // PUT the file's bytes to the URL; missing directories are made.
     BrowserLink browser = 8;
   }

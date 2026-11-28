@@ -942,7 +942,7 @@ class Sandboxes:
 
         Args:
             port: A private port, for a program or curl, not a browser tab: a person's browser opens a public port (update_sandbox settings.ingress.public_ports, whose url the answer holds). Link.url is its address and Link.token a token for it alone, which each request sends as `Pethost-Token: <token>`: one without it, or with another token, is answered 401.
-            download_path: GET the URL: the file, or a directory as a .tar.
+            download_path: GET the URL: the file, as application/octet-stream, or a directory as a .tar, as application/x-tar.
             upload_path: PUT the file's bytes to the URL; missing directories are made.
             ttl_seconds: Absent = 3600; at most 86400.
         """
@@ -983,7 +983,7 @@ class Sandboxes:
 
         Args:
             port: A private port, for a program or curl, not a browser tab: a person's browser opens a public port (update_sandbox settings.ingress.public_ports, whose url the answer holds). Link.url is its address and Link.token a token for it alone, which each request sends as `Pethost-Token: <token>`: one without it, or with another token, is answered 401.
-            download_path: GET the URL: the file, or a directory as a .tar.
+            download_path: GET the URL: the file, as application/octet-stream, or a directory as a .tar, as application/x-tar.
             upload_path: PUT the file's bytes to the URL; missing directories are made.
             ttl_seconds: Absent = 3600; at most 86400.
         """
@@ -1024,7 +1024,7 @@ class Sandboxes:
 
         Args:
             port: A private port, for a program or curl, not a browser tab: a person's browser opens a public port (update_sandbox settings.ingress.public_ports, whose url the answer holds). Link.url is its address and Link.token a token for it alone, which each request sends as `Pethost-Token: <token>`: one without it, or with another token, is answered 401.
-            download_path: GET the URL: the file, or a directory as a .tar.
+            download_path: GET the URL: the file, as application/octet-stream, or a directory as a .tar, as application/x-tar.
             upload_path: PUT the file's bytes to the URL; missing directories are made.
             ttl_seconds: Absent = 3600; at most 86400.
         """
@@ -1065,7 +1065,7 @@ class Sandboxes:
 
         Args:
             port: A private port, for a program or curl, not a browser tab: a person's browser opens a public port (update_sandbox settings.ingress.public_ports, whose url the answer holds). Link.url is its address and Link.token a token for it alone, which each request sends as `Pethost-Token: <token>`: one without it, or with another token, is answered 401.
-            download_path: GET the URL: the file, or a directory as a .tar.
+            download_path: GET the URL: the file, as application/octet-stream, or a directory as a .tar, as application/x-tar.
             upload_path: PUT the file's bytes to the URL; missing directories are made.
             ttl_seconds: Absent = 3600; at most 86400.
         """
@@ -1106,7 +1106,7 @@ class Sandboxes:
 
         Args:
             port: A private port, for a program or curl, not a browser tab: a person's browser opens a public port (update_sandbox settings.ingress.public_ports, whose url the answer holds). Link.url is its address and Link.token a token for it alone, which each request sends as `Pethost-Token: <token>`: one without it, or with another token, is answered 401.
-            download_path: GET the URL: the file, or a directory as a .tar.
+            download_path: GET the URL: the file, as application/octet-stream, or a directory as a .tar, as application/x-tar.
             upload_path: PUT the file's bytes to the URL; missing directories are made.
             ttl_seconds: Absent = 3600; at most 86400.
         """
@@ -1147,7 +1147,7 @@ class Sandboxes:
 
         Args:
             port: A private port, for a program or curl, not a browser tab: a person's browser opens a public port (update_sandbox settings.ingress.public_ports, whose url the answer holds). Link.url is its address and Link.token a token for it alone, which each request sends as `Pethost-Token: <token>`: one without it, or with another token, is answered 401.
-            download_path: GET the URL: the file, or a directory as a .tar.
+            download_path: GET the URL: the file, as application/octet-stream, or a directory as a .tar, as application/x-tar.
             upload_path: PUT the file's bytes to the URL; missing directories are made.
             ttl_seconds: Absent = 3600; at most 86400.
         """
@@ -1188,7 +1188,7 @@ class Sandboxes:
 
         Args:
             port: A private port, for a program or curl, not a browser tab: a person's browser opens a public port (update_sandbox settings.ingress.public_ports, whose url the answer holds). Link.url is its address and Link.token a token for it alone, which each request sends as `Pethost-Token: <token>`: one without it, or with another token, is answered 401.
-            download_path: GET the URL: the file, or a directory as a .tar.
+            download_path: GET the URL: the file, as application/octet-stream, or a directory as a .tar, as application/x-tar.
             upload_path: PUT the file's bytes to the URL; missing directories are made.
             ttl_seconds: Absent = 3600; at most 86400.
         """
@@ -1228,7 +1228,7 @@ class Sandboxes:
 
         Args:
             port: A private port, for a program or curl, not a browser tab: a person's browser opens a public port (update_sandbox settings.ingress.public_ports, whose url the answer holds). Link.url is its address and Link.token a token for it alone, which each request sends as `Pethost-Token: <token>`: one without it, or with another token, is answered 401.
-            download_path: GET the URL: the file, or a directory as a .tar.
+            download_path: GET the URL: the file, as application/octet-stream, or a directory as a .tar, as application/x-tar.
             upload_path: PUT the file's bytes to the URL; missing directories are made.
             ttl_seconds: Absent = 3600; at most 86400.
         """

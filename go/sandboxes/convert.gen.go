@@ -869,6 +869,7 @@ func fromWireEgressEvent(w *sandboxesv1.EgressEvent) EgressEvent {
 		w.GetBytesOut(),
 		w.GetBytesIn(),
 		w.GetSecrets(),
+		w.GetAllowEntry(),
 	}
 }
 
@@ -881,6 +882,7 @@ func toWireEgressEvent(v EgressEvent) *sandboxesv1.EgressEvent {
 		BytesOut:    nonZero(v.BytesOut),
 		BytesIn:     nonZero(v.BytesIn),
 		Secrets:     v.Secrets,
+		AllowEntry:  nonZero(v.AllowEntry),
 	}
 	return b.Build()
 }

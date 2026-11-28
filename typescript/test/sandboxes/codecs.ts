@@ -540,6 +540,7 @@ import * as p from "pethost/sandboxes";
   m.converts("EgressEvent.bytes_in", { bytesIn: -9007199254740993n }, { ...empty.EgressEvent(), bytesIn: -9007199254740993n });
   m.reads("EgressEvent.bytes_in: as a number", { bytes_in: 1006 }, { ...empty.EgressEvent(), bytesIn: 1006n });
   m.converts("EgressEvent.secrets", { secrets: ["secrets", ""] }, { ...empty.EgressEvent(), secrets: ["secrets", ""] });
+  m.converts("EgressEvent.allow_entry", { allowEntry: "allow_entry" }, { ...empty.EgressEvent(), allowEntry: "allow_entry" });
 }
 
 {

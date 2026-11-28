@@ -1058,6 +1058,7 @@ mod samples {
             message.certificate_source = samples::certificate_source(k + 2);
             message.certificate_expire_time = states::maybe(k, states::time(states::number(4, k + 3)));
             message.unavailable_message = states::plain(k, states::text("unavailable_message", k));
+            message.own_domain = states::flag(1, k);
         })
     }
 
@@ -3322,6 +3323,7 @@ mod on_wire {
             certificate_source: states::set(on_wire::certificate_source(k + 2)),
             certificate_expire_time: states::maybe(k, states::time_on_wire(states::number(4, k + 3))).into(),
             unavailable_message: states::present(states::plain(k, states::text("unavailable_message", k))),
+            own_domain: states::present(states::flag(1, k)),
             ..Default::default()
         };
         if received && k % 2 == 1 {
@@ -9020,6 +9022,7 @@ fn host_is_json() {
         "certificate_source",
         "certificate_expire_time",
         "unavailable_message",
+        "own_domain",
     ];
     a_message_is_json(5, &names, samples::host, on_wire::host);
 }

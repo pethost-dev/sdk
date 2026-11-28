@@ -868,6 +868,8 @@ pub struct Host {
     pub certificate_expire_time: ::core::option::Option<crate::Timestamp>,
     /// Why the host answers nobody: a name under the panel's domain that is not one label under [`Machine::apps_domain`](crate::types::Machine::apps_domain) (another account's, or two labels deep): change its host. One under a former `apps_domain` of this account moves by itself to the same name under the new one, within a minute of the change, unless the project's last deploy failed or another project has that name. Empty = it answers, or it is the person's own domain.
     pub unavailable_message: ::std::string::String,
+    /// A domain the person owns, outside the panel's domain and the machines\' names: it answers once its DNS points at [`Machine::hostname`](crate::types::Machine::hostname) (a CNAME, an ALIAS at the apex). False = a name of Pethost's: under [`Machine::apps_domain`](crate::types::Machine::apps_domain), or `unavailable_message` says why it answers nobody.
+    pub own_domain: bool,
 }
 
 /// An x-pethost route: requests for `host` under `path` go to `port` of `service`. The field names are the YAML keys.

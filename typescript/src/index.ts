@@ -1831,6 +1831,12 @@ export interface Host {
    * it answers, or it is the person's own domain.
    */
   unavailableMessage: string;
+  /**
+   * A domain the person owns, outside the panel's domain and the machines' names: it answers once
+   * its DNS points at Machine.hostname (a CNAME, an ALIAS at the apex). False = a name of Pethost's:
+   * under Machine.appsDomain, or unavailableMessage says why it answers nobody.
+   */
+  ownDomain: boolean;
 }
 
 /** {@link Host} as the API's JSON, and back: {@link JsonCodec} says how. */
@@ -4616,7 +4622,7 @@ export class Pethost {
     this.#workspace = options.workspace;
     const identify: connect.Interceptor = (next) => (request) => {
       request.header.set("Authorization", `Bearer ${options.token}`);
-      request.header.set("User-Agent", "pethost-typescript/0.10.2");
+      request.header.set("User-Agent", "pethost-typescript/0.10.3");
       return next(request);
     };
     const transport = connectWeb.createConnectTransport({

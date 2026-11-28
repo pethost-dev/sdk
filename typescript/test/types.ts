@@ -72,7 +72,7 @@ optional<p.HealthCheck>({ command: false, intervalSeconds: false, status: true, 
 optional<p.EnvironmentVariable>({ name: false, value: false, secret: false, sourceFile: false, fromEnvFileVariables: false, valueLeftOut: false });
 optional<p.Volume>({ volume: false, sizeBytes: false, mountedBy: false, lastBackupTime: true, snapshotCount: false, declared: false });
 optional<p.VolumeMountedBy>({ service: false, containerPath: false });
-optional<p.Host>({ host: false, url: false, certificateSource: true, certificateExpireTime: true, unavailableMessage: false });
+optional<p.Host>({ host: false, url: false, certificateSource: true, certificateExpireTime: true, unavailableMessage: false, ownDomain: false });
 accepts<p.RouteInput>(a<p.Route>());
 optional<p.Route>({ host: false, path: false, service: false, port: false, stripPath: false });
 optional<p.RouteInput>({ host: true, path: true, service: true, port: true, stripPath: true });

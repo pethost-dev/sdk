@@ -1306,6 +1306,10 @@ message Host {
   // a minute of the change, unless the project's last deploy failed or another project has that
   // name. Empty = it answers, or it is the person's own domain.
   string unavailable_message = 5;
+  // A domain the person owns, outside the panel's domain and the machines' names: it answers
+  // once its DNS points at Machine.hostname (a CNAME, an ALIAS at the apex). False = a name of
+  // Pethost's: under Machine.apps_domain, or unavailable_message says why it answers nobody.
+  bool own_domain = 6;
 }
 
 // An x-pethost route: requests for `host` under `path` go to `port` of `service`. The field

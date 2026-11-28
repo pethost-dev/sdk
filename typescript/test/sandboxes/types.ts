@@ -112,7 +112,7 @@ optional<p.WatchSandboxEventsRequest>({ sandboxId: true, kinds: true, after: tru
 }
 optional<p.LifecycleEvent>({ change: true, reason: true, size: true, diskGib: false, stateMessage: false });
 optional<p.CommandEvent>({ commandId: false, command: false, state: true, exitCode: true, durationMs: false, startedBy: true });
-optional<p.EgressEvent>({ host: false, port: false, allowed: false, connections: false, bytesOut: false, bytesIn: false, secrets: false });
+optional<p.EgressEvent>({ host: false, port: false, allowed: false, connections: false, bytesOut: false, bytesIn: false, secrets: false, allowEntry: false });
 optional<p.PortEvent>({ port: false, requests: false, serverErrors: false, bytesIn: false, bytesOut: false });
 optional<p.AgentTurnEvent>({ turnId: false, conversationId: false, agent: true, prompt: false, state: true, inputTokens: false, outputTokens: false });
 optional<p.Template>({ name: false, version: false, state: true, failureMessage: false, builtIn: false, description: false, settings: true, createTime: true, sizeBytes: false, base: false, minSize: true });

@@ -2642,6 +2642,7 @@ impl From<types::Host> for wire::Host {
             certificate_source,
             certificate_expire_time,
             unavailable_message,
+            own_domain,
         } = message;
 
         Self {
@@ -2650,6 +2651,7 @@ impl From<types::Host> for wire::Host {
             certificate_source: self::present(certificate_source).map(certificate_source_to_wire),
             certificate_expire_time: certificate_expire_time.map(crate::timestamp::to_wire).into(),
             unavailable_message: self::present(unavailable_message),
+            own_domain: self::present(own_domain),
             __buffa_unknown_fields: Default::default(),
         }
     }
@@ -2663,6 +2665,7 @@ impl From<wire::Host> for types::Host {
             certificate_source,
             certificate_expire_time,
             unavailable_message,
+            own_domain,
             __buffa_unknown_fields: _,
         } = message;
 
@@ -2672,6 +2675,7 @@ impl From<wire::Host> for types::Host {
             certificate_source: certificate_source.map(certificate_source_from_wire).unwrap_or_default(),
             certificate_expire_time: certificate_expire_time.into_option().map(crate::timestamp::from_wire),
             unavailable_message: unavailable_message.unwrap_or_default(),
+            own_domain: own_domain.unwrap_or_default(),
         }
     }
 }

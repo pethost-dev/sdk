@@ -17884,6 +17884,12 @@ pub struct HostView<'a> {
     ///
     /// Field 5: `unavailable_message`
     pub unavailable_message: ::core::option::Option<&'a str>,
+    /// A domain the person owns, outside the panel's domain and the machines' names: it answers
+    /// once its DNS points at Machine.hostname (a CNAME, an ALIAS at the apex). False = a name of
+    /// Pethost's: under Machine.apps_domain, or unavailable_message says why it answers nobody.
+    ///
+    /// Field 6: `own_domain`
+    pub own_domain: ::core::option::Option<bool>,
     pub __buffa_unknown_fields: ::buffa::UnknownFieldsView<'a>,
 }
 impl<'a> ::buffa::MessageView<'a> for HostView<'a> {
@@ -17967,6 +17973,13 @@ impl<'a> ::buffa::MessageView<'a> for HostView<'a> {
                 )?;
                 view.unavailable_message = Some(::buffa::types::borrow_str(&mut cur)?);
             }
+            6u32 => {
+                ::buffa::encoding::check_wire_type(
+                    tag,
+                    ::buffa::encoding::WireType::Varint,
+                )?;
+                view.own_domain = Some(::buffa::types::decode_bool(&mut cur)?);
+            }
             _ => {
                 ::buffa::encoding::skip_field_depth(tag, &mut cur, ctx.depth())?;
                 let span_len = before_tag.len() - cur.len();
@@ -18002,6 +18015,7 @@ impl<'a> ::buffa::MessageView<'a> for HostView<'a> {
                 None => ::buffa::MessageField::none(),
             },
             unavailable_message: self.unavailable_message.map(|s| s.to_string()),
+            own_domain: self.own_domain,
             __buffa_unknown_fields: self.__buffa_unknown_fields.to_owned()?.into(),
             ..::core::default::Default::default()
         })
@@ -18033,6 +18047,9 @@ impl<'a> ::buffa::ViewEncode<'a> for HostView<'a> {
         if let Some(ref v) = self.unavailable_message {
             size += 1u64 + ::buffa::types::string_encoded_len(v) as u64;
         }
+        if self.own_domain.is_some() {
+            size += 1u64 + ::buffa::types::BOOL_ENCODED_LEN as u64;
+        }
         size += self.__buffa_unknown_fields.encoded_len() as u64;
         ::buffa::saturate_size(size)
     }
@@ -18063,6 +18080,9 @@ impl<'a> ::buffa::ViewEncode<'a> for HostView<'a> {
         }
         if let Some(ref v) = self.unavailable_message {
             ::buffa::types::put_string_field(5u32, v, buf);
+        }
+        if let Some(v) = self.own_domain {
+            ::buffa::types::put_bool_field(6u32, v, buf);
         }
         self.__buffa_unknown_fields.write_to(buf);
     }
@@ -18104,6 +18124,9 @@ impl<'__a> ::serde::Serialize for HostView<'__a> {
         }
         if let ::core::option::Option::Some(__v) = self.unavailable_message {
             __map.serialize_entry("unavailable_message", __v)?;
+        }
+        if let ::core::option::Option::Some(__v) = self.own_domain {
+            __map.serialize_entry("own_domain", &__v)?;
         }
         __map.end()
     }
@@ -18237,6 +18260,15 @@ impl HostOwnedView {
     #[must_use]
     pub fn unavailable_message(&self) -> ::core::option::Option<&'_ str> {
         self.0.reborrow().unavailable_message
+    }
+    /// A domain the person owns, outside the panel's domain and the machines' names: it answers
+    /// once its DNS points at Machine.hostname (a CNAME, an ALIAS at the apex). False = a name of
+    /// Pethost's: under Machine.apps_domain, or unavailable_message says why it answers nobody.
+    ///
+    /// Field 6: `own_domain`
+    #[must_use]
+    pub fn own_domain(&self) -> ::core::option::Option<bool> {
+        self.0.reborrow().own_domain
     }
 }
 impl ::core::convert::From<::buffa::OwnedView<HostView<'static>>> for HostOwnedView {
