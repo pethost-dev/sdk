@@ -230,6 +230,7 @@ export const empty = {
   m.reads("Sandbox.state_reason: CRASH", { stateReason: w.StateReason.CRASH }, { ...empty.Sandbox(), stateReason: "CRASH" });
   m.reads("Sandbox.state_reason: MAINTENANCE", { stateReason: w.StateReason.MAINTENANCE }, { ...empty.Sandbox(), stateReason: "MAINTENANCE" });
   m.reads("Sandbox.state_reason: UNPAID", { stateReason: w.StateReason.UNPAID }, { ...empty.Sandbox(), stateReason: "UNPAID" });
+  m.reads("Sandbox.state_reason: LIFETIME", { stateReason: w.StateReason.LIFETIME }, { ...empty.Sandbox(), stateReason: "LIFETIME" });
   m.reads("Sandbox.state_reason: a value newer than the SDK", { stateReason: 9999 as w.StateReason }, { ...empty.Sandbox(), stateReason: 9999 });
   m.reads("Sandbox.state_message", { stateMessage: "state_message" }, { ...empty.Sandbox(), stateMessage: "state_message" });
   m.reads("Sandbox.state_time", { stateTime: { seconds: 1790000000n, nanos: 999600000 } }, { ...empty.Sandbox(), stateTime: new Date(1790000000999) });
@@ -251,6 +252,14 @@ export const empty = {
   m.reads("Sandbox.next_state: DELETED", { nextState: w.SandboxState.DELETED }, { ...empty.Sandbox(), nextState: "DELETED" });
   m.reads("Sandbox.next_state: a value newer than the SDK", { nextState: 9999 as w.SandboxState }, { ...empty.Sandbox(), nextState: 9999 });
   m.reads("Sandbox.next_state_time", { nextStateTime: { seconds: 1790000000n, nanos: 999600000 } }, { ...empty.Sandbox(), nextStateTime: new Date(1790000000999) });
+  m.reads("Sandbox.next_state_reason: REQUEST", { nextStateReason: w.StateReason.REQUEST }, { ...empty.Sandbox(), nextStateReason: "REQUEST" });
+  m.reads("Sandbox.next_state_reason: IDLE", { nextStateReason: w.StateReason.IDLE }, { ...empty.Sandbox(), nextStateReason: "IDLE" });
+  m.reads("Sandbox.next_state_reason: WAKE", { nextStateReason: w.StateReason.WAKE }, { ...empty.Sandbox(), nextStateReason: "WAKE" });
+  m.reads("Sandbox.next_state_reason: CRASH", { nextStateReason: w.StateReason.CRASH }, { ...empty.Sandbox(), nextStateReason: "CRASH" });
+  m.reads("Sandbox.next_state_reason: MAINTENANCE", { nextStateReason: w.StateReason.MAINTENANCE }, { ...empty.Sandbox(), nextStateReason: "MAINTENANCE" });
+  m.reads("Sandbox.next_state_reason: UNPAID", { nextStateReason: w.StateReason.UNPAID }, { ...empty.Sandbox(), nextStateReason: "UNPAID" });
+  m.reads("Sandbox.next_state_reason: LIFETIME", { nextStateReason: w.StateReason.LIFETIME }, { ...empty.Sandbox(), nextStateReason: "LIFETIME" });
+  m.reads("Sandbox.next_state_reason: a value newer than the SDK", { nextStateReason: 9999 as w.StateReason }, { ...empty.Sandbox(), nextStateReason: 9999 });
   m.reads("Sandbox.stored_bytes", { storedBytes: -9007199254740993n }, { ...empty.Sandbox(), storedBytes: -9007199254740993n });
   m.reads("Sandbox.name", { name: "name" }, { ...empty.Sandbox(), name: "name" });
 }
@@ -316,6 +325,8 @@ export const empty = {
   m.reads("Lifecycle.stop_after_idle_seconds: zero", { stopAfterIdleSeconds: 0 }, { ...empty.Lifecycle(), stopAfterIdleSeconds: 0 });
   m.reads("Lifecycle.delete_after_idle_seconds", { deleteAfterIdleSeconds: 1002 }, { ...empty.Lifecycle(), deleteAfterIdleSeconds: 1002 });
   m.reads("Lifecycle.wake_when_stopped", { wakeWhenStopped: true }, { ...empty.Lifecycle(), wakeWhenStopped: true });
+  m.reads("Lifecycle.delete_after_seconds", { deleteAfterSeconds: 1008 }, { ...empty.Lifecycle(), deleteAfterSeconds: 1008 });
+  m.reads("Lifecycle.delete_after_seconds: zero", { deleteAfterSeconds: 0 }, { ...empty.Lifecycle(), deleteAfterSeconds: 0 });
 }
 
 {
@@ -423,6 +434,7 @@ export const empty = {
   m.reads("LifecycleEvent.reason: CRASH", { reason: w.StateReason.CRASH }, { ...empty.LifecycleEvent(), reason: "CRASH" });
   m.reads("LifecycleEvent.reason: MAINTENANCE", { reason: w.StateReason.MAINTENANCE }, { ...empty.LifecycleEvent(), reason: "MAINTENANCE" });
   m.reads("LifecycleEvent.reason: UNPAID", { reason: w.StateReason.UNPAID }, { ...empty.LifecycleEvent(), reason: "UNPAID" });
+  m.reads("LifecycleEvent.reason: LIFETIME", { reason: w.StateReason.LIFETIME }, { ...empty.LifecycleEvent(), reason: "LIFETIME" });
   m.reads("LifecycleEvent.reason: a value newer than the SDK", { reason: 9999 as w.StateReason }, { ...empty.LifecycleEvent(), reason: 9999 });
   m.reads("LifecycleEvent.size: SMALL", { size: w.Size.SMALL }, { ...empty.LifecycleEvent(), size: "SMALL" });
   m.reads("LifecycleEvent.size: DEFAULT", { size: w.Size.DEFAULT }, { ...empty.LifecycleEvent(), size: "DEFAULT" });

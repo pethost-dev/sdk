@@ -173,7 +173,7 @@ pub struct DeleteSecretRequest {
 ///
 /// States, idle and wake: RUNNING lives in its server's memory, PAUSED on its server's disk, STOPPED in object storage. PAUSED keeps memory, processes and disk, and its place on its server: it resumes where it was, never refused for room. STOPPED is a shut-down sandbox: its disk stays, its processes ended, and it starts again when it resumes, its files as it left them. A sandbox stopped by a CRASH (its VM failed, its server ran out of memory or of disk space, or it did not start: [`StateReason`](crate::sandboxes::types::StateReason)) starts again only by [`Client::resume_sandbox`](crate::sandboxes::Client::resume_sandbox), never by a call into it.
 ///
-/// A sandbox is idle while nothing happens in it: no call or open stream of SandboxRuntimeService, no open link, SSH session or request to a port, no agent turn running, and no command running that was started with `keep_awake`. Its lifecycle's three timers run on that one clock (Lifecycle): idle `pause_after_idle_seconds`, a RUNNING sandbox pauses; idle `stop_after_idle_seconds`, a RUNNING or PAUSED one stops, and one whose stop comes no later than its pause stops without pausing; idle `delete_after_idle_seconds`, one in any state is deleted, for a sandbox that should cost no storage once done. Idle a minute or more, a RUNNING one may pause sooner, whatever its lifecycle, when its server's memory runs short (IDLE, \"paused early: its server's memory ran short\").
+/// A sandbox is idle while nothing happens in it: no call or open stream of SandboxRuntimeService, no open link, SSH session or request to a port, no agent turn running, and no command running that was started with `keep_awake`. Its lifecycle's three timers run on that one clock (Lifecycle): idle `pause_after_idle_seconds`, a RUNNING sandbox pauses; idle `stop_after_idle_seconds`, a RUNNING or PAUSED one stops, and one whose stop comes no later than its pause stops without pausing; idle `delete_after_idle_seconds`, one in any state is deleted, for a sandbox that should cost no storage once done. Off that clock, `delete_after_seconds` after its `create_time`, one in any state is deleted whatever happens in it (LIFETIME), for a sandbox that must not outlive its job however busy it is. Idle a minute or more, a RUNNING one may pause sooner, whatever its lifecycle, when its server's memory runs short (IDLE, \"paused early: its server's memory ran short\").
 ///
 /// Any call of SandboxRuntimeService, SSH login or request to a port first resumes a PAUSED sandbox, on its server. A STOPPED one wakes so only when its lifecycle says `wake_when_stopped`, stopped by a call or by its timer, for a project that wakes now and then, a webhook's; its vCPUs then count while it is STOPPED ([`Limits::vcpus`](crate::sandboxes::types::Limits::vcpus)), so turning it on for a STOPPED sandbox is refused past the limit, and turning it off frees them. Without it such a call is [`ErrorCode::FailedPrecondition`](crate::ErrorCode::FailedPrecondition) + Stopped, a request to a port is answered 503 \"stopped: resume it\", and only [`Client::resume_sandbox`](crate::sandboxes::Client::resume_sandbox) starts it. A wake runs on the sandbox's own server: a PAUSED one keeps its place there and is never refused for room; a STOPPED one without room for it is [`ErrorCode::Unavailable`](crate::ErrorCode::Unavailable) + [`NoCapacity`](crate::sandboxes::types::NoCapacity), and [`Client::resume_sandbox`](crate::sandboxes::Client::resume_sandbox) may start it elsewhere. Of SandboxService, only [`Client::resume_sandbox`](crate::sandboxes::Client::resume_sandbox) resumes one.
 ///
@@ -214,9 +214,10 @@ pub struct Sandbox {
     pub connection: ::core::option::Option<Connection>,
     /// STOPPED while its disk is fetched from object storage for a start: how far that is. Absent otherwise.
     pub restore: ::core::option::Option<Restore>,
-    /// What its lifecycle makes of it next if nothing happens before (IDLE AND WAKE), and when: PAUSED, STOPPED or DELETED. Absent while something keeps it awake, or when no timer of its lifecycle runs in its state. [`Client::get_sandbox`](crate::sandboxes::Client::get_sandbox) only.
+    /// What its lifecycle makes of it next (IDLE AND WAKE), when, and why: PAUSED, STOPPED or DELETED (IDLE) if nothing happens before, or DELETED (LIFETIME) at the end of its `delete_after_seconds`, whatever happens before, when that comes first. Absent while something keeps it awake and it has no `delete_after_seconds`, or when nothing of its lifecycle runs in its state. [`Client::get_sandbox`](crate::sandboxes::Client::get_sandbox) only.
     pub next_state: SandboxState,
     pub next_state_time: ::core::option::Option<crate::Timestamp>,
+    pub next_state_reason: StateReason,
     /// PAUSED or STOPPED: what it holds of its own, as its server measured it when it entered its state: PAUSED, its memory and its disk on its server; STOPPED, its disk, which object storage keeps and Meter.`STORED_GIB` counts (USAGE).
     pub stored_bytes: i64,
     /// What people call it, if anything ([`Client::create_sandbox`](crate::sandboxes::Client::create_sandbox), [`Client::update_sandbox`](crate::sandboxes::Client::update_sandbox)): unique among the workspace's sandboxes that are not DELETED, and a DELETED one keeps it in its record. A call names a sandbox by `sandbox_id`, never by this: [`Client::list_sandboxes`](crate::sandboxes::Client::list_sandboxes) with `name` finds its id.
@@ -268,6 +269,8 @@ pub enum StateReason {
     Maintenance,
     /// Nothing pays for its workspace's usage ([`Billing::suspended`](crate::sandboxes::types::Billing::suspended)): STOPPED, from RUNNING or PAUSED. Once something pays, [`Client::resume_sandbox`](crate::sandboxes::Client::resume_sandbox) starts it, as any STOPPED sandbox; a call wakes it only when its lifecycle says `wake_when_stopped`.
     Unpaid,
+    /// DELETED: its lifecycle's `delete_after_seconds` since its `create_time` were over, whether it was busy or idle.
+    Lifetime,
     /// A value this version of the crate does not know, as the number the API sent.
     Unrecognized(i32),
 }
@@ -426,7 +429,7 @@ pub enum Size {
     Unrecognized(i32),
 }
 
-/// When an idle sandbox pauses, stops and is deleted: three timers on one clock.
+/// When an idle sandbox pauses, stops and is deleted: three timers on one clock, the time it has been idle; and when it is deleted however busy it is, a lifetime counted from its create.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Lifecycle {
     /// RUNNING becomes PAUSED (IDLE). Absent = 300; 0 = never.
@@ -437,6 +440,8 @@ pub struct Lifecycle {
     pub delete_after_idle_seconds: u32,
     /// True = a STOPPED sandbox wakes as a PAUSED one does, its vCPUs counted while STOPPED.
     pub wake_when_stopped: bool,
+    /// Any state becomes DELETED (LIFETIME) this many seconds after `create_time`, busy or idle. 0 = never. Absent = never in [`Client::create_sandbox`](crate::sandboxes::Client::create_sandbox), as it was in [`Client::update_sandbox`](crate::sandboxes::Client::update_sandbox), which refuses one already past ([`ErrorCode::InvalidArgument`](crate::ErrorCode::InvalidArgument)). A template's counts from each sandbox's own `create_time`.
+    pub delete_after_seconds: ::core::option::Option<u32>,
 }
 
 /// Where a sandbox may connect: TCP and DNS only. A change closes connections it no longer allows.

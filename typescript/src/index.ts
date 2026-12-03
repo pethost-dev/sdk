@@ -4622,7 +4622,7 @@ export class Pethost {
     this.#workspace = options.workspace;
     const identify: connect.Interceptor = (next) => (request) => {
       request.header.set("Authorization", `Bearer ${options.token}`);
-      request.header.set("User-Agent", "pethost-typescript/0.10.3");
+      request.header.set("User-Agent", "pethost-typescript/0.11.0");
       return next(request);
     };
     const transport = connectWeb.createConnectTransport({

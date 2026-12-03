@@ -66,6 +66,7 @@ pub(crate) fn state_reason_from_wire(value: buffa::EnumValue<wire::StateReason>)
         buffa::EnumValue::Known(wire::StateReason::STATE_REASON_CRASH) => types::StateReason::Crash,
         buffa::EnumValue::Known(wire::StateReason::STATE_REASON_MAINTENANCE) => types::StateReason::Maintenance,
         buffa::EnumValue::Known(wire::StateReason::STATE_REASON_UNPAID) => types::StateReason::Unpaid,
+        buffa::EnumValue::Known(wire::StateReason::STATE_REASON_LIFETIME) => types::StateReason::Lifetime,
         buffa::EnumValue::Unknown(number) => types::StateReason::Unrecognized(number),
     }
 }
@@ -79,6 +80,7 @@ pub(crate) fn state_reason_to_wire(value: types::StateReason) -> buffa::EnumValu
         types::StateReason::Crash => buffa::EnumValue::Known(wire::StateReason::STATE_REASON_CRASH),
         types::StateReason::Maintenance => buffa::EnumValue::Known(wire::StateReason::STATE_REASON_MAINTENANCE),
         types::StateReason::Unpaid => buffa::EnumValue::Known(wire::StateReason::STATE_REASON_UNPAID),
+        types::StateReason::Lifetime => buffa::EnumValue::Known(wire::StateReason::STATE_REASON_LIFETIME),
         types::StateReason::Unrecognized(number) => buffa::EnumValue::from(number),
     }
 }
@@ -857,6 +859,7 @@ impl From<types::Sandbox> for wire::Sandbox {
             restore,
             next_state,
             next_state_time,
+            next_state_reason,
             stored_bytes,
             name,
         } = message;
@@ -881,6 +884,7 @@ impl From<types::Sandbox> for wire::Sandbox {
             restore: restore.map(wire::Restore::from).into(),
             next_state: self::present(next_state).map(sandbox_state_to_wire),
             next_state_time: next_state_time.map(crate::timestamp::to_wire).into(),
+            next_state_reason: self::present(next_state_reason).map(state_reason_to_wire),
             stored_bytes: self::present(stored_bytes),
             name: self::present(name),
             __buffa_unknown_fields: Default::default(),
@@ -910,6 +914,7 @@ impl From<wire::Sandbox> for types::Sandbox {
             restore,
             next_state,
             next_state_time,
+            next_state_reason,
             stored_bytes,
             name,
             __buffa_unknown_fields: _,
@@ -935,6 +940,7 @@ impl From<wire::Sandbox> for types::Sandbox {
             restore: restore.into_option().map(types::Restore::from),
             next_state: next_state.map(sandbox_state_from_wire).unwrap_or_default(),
             next_state_time: next_state_time.into_option().map(crate::timestamp::from_wire),
+            next_state_reason: next_state_reason.map(state_reason_from_wire).unwrap_or_default(),
             stored_bytes: stored_bytes.unwrap_or_default(),
             name: name.unwrap_or_default(),
         }
@@ -1414,6 +1420,7 @@ impl From<types::Lifecycle> for wire::Lifecycle {
             stop_after_idle_seconds,
             delete_after_idle_seconds,
             wake_when_stopped,
+            delete_after_seconds,
         } = message;
 
         Self {
@@ -1421,6 +1428,7 @@ impl From<types::Lifecycle> for wire::Lifecycle {
             stop_after_idle_seconds,
             delete_after_idle_seconds: self::present(delete_after_idle_seconds),
             wake_when_stopped: self::present(wake_when_stopped),
+            delete_after_seconds,
             __buffa_unknown_fields: Default::default(),
         }
     }
@@ -1433,6 +1441,7 @@ impl From<wire::Lifecycle> for types::Lifecycle {
             stop_after_idle_seconds,
             delete_after_idle_seconds,
             wake_when_stopped,
+            delete_after_seconds,
             __buffa_unknown_fields: _,
         } = message;
 
@@ -1441,6 +1450,7 @@ impl From<wire::Lifecycle> for types::Lifecycle {
             stop_after_idle_seconds,
             delete_after_idle_seconds: delete_after_idle_seconds.unwrap_or_default(),
             wake_when_stopped: wake_when_stopped.unwrap_or_default(),
+            delete_after_seconds,
         }
     }
 }

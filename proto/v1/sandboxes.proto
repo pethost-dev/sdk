@@ -32,9 +32,9 @@ edition = "2024";
 // IDLE AND WAKE
 //   Idle: no runtime call, SSH session, request to a port, agent turn or keep_awake command.
 //   Lifecycle pauses an idle sandbox after 300 s, stops it after 1800 s and never deletes it, each
-//   timer off with 0. Any runtime call, SSH login or request to a port resumes a PAUSED sandbox;
-//   a STOPPED one only with wake_when_stopped, else `FAILED_PRECONDITION` + Stopped:
-//   ResumeSandbox starts it.
+//   timer off with 0; delete_after_seconds deletes it that long after its create, busy or idle.
+//   Any runtime call, SSH login or request to a port resumes a PAUSED sandbox; a STOPPED one only
+//   with wake_when_stopped, else `FAILED_PRECONDITION` + Stopped: ResumeSandbox starts it.
 //
 // PORTS AND TOKENS
 //   Connection.token is the runtime API's bearer and the SSH password: a root credential, for a
@@ -48,8 +48,8 @@ edition = "2024";
 //
 // USAGE
 //   RUNNING counts its size's seconds, each run rounded up to a second, 10 s at least; PAUSED its
-//   paused price; STOPPED the GiB it stores. Delete a one-off sandbox when done (DeleteSandbox, or
-//   delete_after_idle_seconds).
+//   paused price; STOPPED the GiB it stores. Delete a one-off sandbox when done (DeleteSandbox,
+//   delete_after_idle_seconds, or delete_after_seconds for one that must not outlive its job).
 //
 // CONVENTIONS
 //   - Units are in field names, times RFC 3339; absent = 0, false or empty unless a field says
@@ -620,7 +620,9 @@ message DeleteSecretRequest {
 // that one clock (Lifecycle): idle pause_after_idle_seconds, a RUNNING sandbox pauses; idle
 // stop_after_idle_seconds, a RUNNING or PAUSED one stops, and one whose stop comes no later than
 // its pause stops without pausing; idle delete_after_idle_seconds, one in any state is deleted,
-// for a sandbox that should cost no storage once done. Idle a minute or more, a RUNNING one may
+// for a sandbox that should cost no storage once done. Off that clock, delete_after_seconds after
+// its create_time, one in any state is deleted whatever happens in it (LIFETIME), for a sandbox
+// that must not outlive its job however busy it is. Idle a minute or more, a RUNNING one may
 // pause sooner, whatever its lifecycle, when its server's memory runs short (IDLE, "paused early:
 // its server's memory ran short").
 //
@@ -687,11 +689,14 @@ message Sandbox {
   // STOPPED while its disk is fetched from object storage for a start: how far that is. Absent
   // otherwise.
   Restore restore = 22;
-  // What its lifecycle makes of it next if nothing happens before (IDLE AND WAKE), and when:
-  // PAUSED, STOPPED or DELETED. Absent while something keeps it awake, or when no timer of its
-  // lifecycle runs in its state. GetSandbox only.
+  // What its lifecycle makes of it next (IDLE AND WAKE), when, and why: PAUSED, STOPPED or
+  // DELETED (IDLE) if nothing happens before, or DELETED (LIFETIME) at the end of its
+  // delete_after_seconds, whatever happens before, when that comes first. Absent while something
+  // keeps it awake and it has no delete_after_seconds, or when nothing of its lifecycle runs in its
+  // state. GetSandbox only.
   SandboxState next_state = 23;
   google.protobuf.Timestamp next_state_time = 24;
+  StateReason next_state_reason = 27;
   // PAUSED or STOPPED: what it holds of its own, as its server measured it when it entered its
   // state: PAUSED, its memory and its disk on its server; STOPPED, its disk, which object storage
   // keeps and Meter.STORED_GIB counts (USAGE).
@@ -744,6 +749,9 @@ enum StateReason {
   // Once something pays, ResumeSandbox starts it, as any STOPPED sandbox; a call wakes it only
   // when its lifecycle says wake_when_stopped.
   STATE_REASON_UNPAID = 7;
+  // DELETED: its lifecycle's delete_after_seconds since its create_time were over, whether it was
+  // busy or idle.
+  STATE_REASON_LIFETIME = 8;
 }
 
 // What a sandbox has used so far, by the meters of USAGE: as its server counted it, up to the
@@ -880,7 +888,8 @@ enum Size {
   SIZE_XLARGE = 4;
 }
 
-// When an idle sandbox pauses, stops and is deleted: three timers on one clock.
+// When an idle sandbox pauses, stops and is deleted: three timers on one clock, the time it has
+// been idle; and when it is deleted however busy it is, a lifetime counted from its create.
 message Lifecycle {
   reserved 1, 3, 4;
   // RUNNING becomes PAUSED (IDLE). Absent = 300; 0 = never.
@@ -891,6 +900,10 @@ message Lifecycle {
   uint32 delete_after_idle_seconds = 2;
   // True = a STOPPED sandbox wakes as a PAUSED one does, its vCPUs counted while STOPPED.
   bool wake_when_stopped = 7;
+  // Any state becomes DELETED (LIFETIME) this many seconds after create_time, busy or idle. 0 =
+  // never. Absent = never in CreateSandbox, as it was in UpdateSandbox, which refuses one already
+  // past (INVALID_ARGUMENT). A template's counts from each sandbox's own create_time.
+  uint32 delete_after_seconds = 8 [(pethost.panel.v1.optional) = true];
 }
 
 

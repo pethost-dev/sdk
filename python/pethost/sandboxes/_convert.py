@@ -370,6 +370,7 @@ def sandbox_from_wire(_w: _pb.Sandbox) -> _t.Sandbox:
         restore=restore_from_wire(_w.restore) if _w.restore is not None else None,
         next_state=sandbox_state_from_wire(_w.next_state),
         next_state_time=_rt.time_from_wire(_w.next_state_time) if _w.next_state_time is not None else None,
+        next_state_reason=state_reason_from_wire(_w.next_state_reason),
         stored_bytes=_w.stored_bytes,
         name=_w.name,
     )
@@ -396,6 +397,7 @@ def sandbox_to_wire(_v: _t.Sandbox) -> _pb.Sandbox:
         restore=restore_to_wire(_v.restore) if _v.restore is not None else None,
         next_state=sandbox_state_to_wire(_v.next_state) if _v.next_state.value else None,
         next_state_time=_rt.time_to_wire(_v.next_state_time) if _v.next_state_time is not None else None,
+        next_state_reason=state_reason_to_wire(_v.next_state_reason) if _v.next_state_reason.value else None,
         stored_bytes=_v.stored_bytes or None,
         name=_v.name or None,
     )
@@ -539,6 +541,7 @@ def lifecycle_from_wire(_w: _pb.Lifecycle) -> _t.Lifecycle:
         stop_after_idle_seconds=_w.stop_after_idle_seconds if _w.has_field("stop_after_idle_seconds") else None,
         delete_after_idle_seconds=_w.delete_after_idle_seconds,
         wake_when_stopped=_w.wake_when_stopped,
+        delete_after_seconds=_w.delete_after_seconds if _w.has_field("delete_after_seconds") else None,
     )
 
 
@@ -548,6 +551,7 @@ def lifecycle_to_wire(_v: _t.Lifecycle) -> _pb.Lifecycle:
         stop_after_idle_seconds=_v.stop_after_idle_seconds,
         delete_after_idle_seconds=_v.delete_after_idle_seconds or None,
         wake_when_stopped=_v.wake_when_stopped or None,
+        delete_after_seconds=_v.delete_after_seconds,
     )
 
 

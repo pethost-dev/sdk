@@ -3985,7 +3985,9 @@ impl ::serde::Serialize for DeleteSecretRequestOwnedView {
 /// that one clock (Lifecycle): idle pause_after_idle_seconds, a RUNNING sandbox pauses; idle
 /// stop_after_idle_seconds, a RUNNING or PAUSED one stops, and one whose stop comes no later than
 /// its pause stops without pausing; idle delete_after_idle_seconds, one in any state is deleted,
-/// for a sandbox that should cost no storage once done. Idle a minute or more, a RUNNING one may
+/// for a sandbox that should cost no storage once done. Off that clock, delete_after_seconds after
+/// its create_time, one in any state is deleted whatever happens in it (LIFETIME), for a sandbox
+/// that must not outlive its job however busy it is. Idle a minute or more, a RUNNING one may
 /// pause sooner, whatever its lifecycle, when its server's memory runs short (IDLE, "paused early:
 /// its server's memory ran short").
 ///
@@ -4096,9 +4098,11 @@ pub struct SandboxView<'a> {
     ///
     /// Field 22: `restore`
     pub restore: ::buffa::MessageFieldView<super::super::__buffa::view::RestoreView<'a>>,
-    /// What its lifecycle makes of it next if nothing happens before (IDLE AND WAKE), and when:
-    /// PAUSED, STOPPED or DELETED. Absent while something keeps it awake, or when no timer of its
-    /// lifecycle runs in its state. GetSandbox only.
+    /// What its lifecycle makes of it next (IDLE AND WAKE), when, and why: PAUSED, STOPPED or
+    /// DELETED (IDLE) if nothing happens before, or DELETED (LIFETIME) at the end of its
+    /// delete_after_seconds, whatever happens before, when that comes first. Absent while something
+    /// keeps it awake and it has no delete_after_seconds, or when nothing of its lifecycle runs in its
+    /// state. GetSandbox only.
     ///
     /// Field 23: `next_state`
     pub next_state: ::core::option::Option<
@@ -4107,6 +4111,10 @@ pub struct SandboxView<'a> {
     /// Field 24: `next_state_time`
     pub next_state_time: ::buffa::MessageFieldView<
         ::buffa_types::google::protobuf::__buffa::view::TimestampView<'a>,
+    >,
+    /// Field 27: `next_state_reason`
+    pub next_state_reason: ::core::option::Option<
+        ::buffa::EnumValue<super::super::StateReason>,
     >,
     /// PAUSED or STOPPED: what it holds of its own, as its server measured it when it entered its
     /// state: PAUSED, its memory and its disk on its server; STOPPED, its disk, which object storage
@@ -4396,6 +4404,15 @@ impl<'a> ::buffa::MessageView<'a> for SandboxView<'a> {
                     }
                 }
             }
+            27u32 => {
+                ::buffa::encoding::check_wire_type(
+                    tag,
+                    ::buffa::encoding::WireType::Varint,
+                )?;
+                view.next_state_reason = Some(
+                    ::buffa::EnumValue::from(::buffa::types::decode_int32(&mut cur)?),
+                );
+            }
             25u32 => {
                 ::buffa::encoding::check_wire_type(
                     tag,
@@ -4537,6 +4554,7 @@ impl<'a> ::buffa::MessageView<'a> for SandboxView<'a> {
                 }
                 None => ::buffa::MessageField::none(),
             },
+            next_state_reason: self.next_state_reason,
             stored_bytes: self.stored_bytes,
             name: self.name.map(|s| s.to_string()),
             __buffa_unknown_fields: self.__buffa_unknown_fields.to_owned()?.into(),
@@ -4658,6 +4676,9 @@ impl<'a> ::buffa::ViewEncode<'a> for SandboxView<'a> {
         if let Some(ref v) = self.name {
             size += 2u64 + ::buffa::types::string_encoded_len(v) as u64;
         }
+        if let Some(ref v) = self.next_state_reason {
+            size += 2u64 + ::buffa::types::int32_encoded_len(v.to_i32()) as u64;
+        }
         size += self.__buffa_unknown_fields.encoded_len() as u64;
         ::buffa::saturate_size(size)
     }
@@ -4777,6 +4798,9 @@ impl<'a> ::buffa::ViewEncode<'a> for SandboxView<'a> {
         if let Some(ref v) = self.name {
             ::buffa::types::put_string_field(26u32, v, buf);
         }
+        if let Some(ref v) = self.next_state_reason {
+            ::buffa::types::put_int32_field(27u32, v.to_i32(), buf);
+        }
         self.__buffa_unknown_fields.write_to(buf);
     }
 }
@@ -4870,6 +4894,9 @@ impl<'__a> ::serde::Serialize for SandboxView<'__a> {
             if let ::core::option::Option::Some(__v) = self.next_state_time.as_option() {
                 __map.serialize_entry("next_state_time", __v)?;
             }
+        }
+        if let ::core::option::Option::Some(ref __v) = self.next_state_reason {
+            __map.serialize_entry("next_state_reason", __v)?;
         }
         if let ::core::option::Option::Some(__v) = self.stored_bytes {
             __map
@@ -5112,9 +5139,11 @@ impl SandboxOwnedView {
     ) -> &::buffa::MessageFieldView<super::super::__buffa::view::RestoreView<'_>> {
         &self.0.reborrow().restore
     }
-    /// What its lifecycle makes of it next if nothing happens before (IDLE AND WAKE), and when:
-    /// PAUSED, STOPPED or DELETED. Absent while something keeps it awake, or when no timer of its
-    /// lifecycle runs in its state. GetSandbox only.
+    /// What its lifecycle makes of it next (IDLE AND WAKE), when, and why: PAUSED, STOPPED or
+    /// DELETED (IDLE) if nothing happens before, or DELETED (LIFETIME) at the end of its
+    /// delete_after_seconds, whatever happens before, when that comes first. Absent while something
+    /// keeps it awake and it has no delete_after_seconds, or when nothing of its lifecycle runs in its
+    /// state. GetSandbox only.
     ///
     /// Field 23: `next_state`
     #[must_use]
@@ -5131,6 +5160,13 @@ impl SandboxOwnedView {
         ::buffa_types::google::protobuf::__buffa::view::TimestampView<'_>,
     > {
         &self.0.reborrow().next_state_time
+    }
+    /// Field 27: `next_state_reason`
+    #[must_use]
+    pub fn next_state_reason(
+        &self,
+    ) -> ::core::option::Option<::buffa::EnumValue<super::super::StateReason>> {
+        self.0.reborrow().next_state_reason
     }
     /// PAUSED or STOPPED: what it holds of its own, as its server measured it when it entered its
     /// state: PAUSED, its memory and its disk on its server; STOPPED, its disk, which object storage
@@ -9956,7 +9992,8 @@ impl ::serde::Serialize for SandboxSettingsOwnedView {
         ::serde::Serialize::serialize(&self.0, __s)
     }
 }
-/// When an idle sandbox pauses, stops and is deleted: three timers on one clock.
+/// When an idle sandbox pauses, stops and is deleted: three timers on one clock, the time it has
+/// been idle; and when it is deleted however busy it is, a lifetime counted from its create.
 #[derive(Clone, Debug, Default)]
 pub struct LifecycleView<'a> {
     /// RUNNING becomes PAUSED (IDLE). Absent = 300; 0 = never.
@@ -9975,6 +10012,12 @@ pub struct LifecycleView<'a> {
     ///
     /// Field 7: `wake_when_stopped`
     pub wake_when_stopped: ::core::option::Option<bool>,
+    /// Any state becomes DELETED (LIFETIME) this many seconds after create_time, busy or idle. 0 =
+    /// never. Absent = never in CreateSandbox, as it was in UpdateSandbox, which refuses one already
+    /// past (INVALID_ARGUMENT). A template's counts from each sandbox's own create_time.
+    ///
+    /// Field 8: `delete_after_seconds`
+    pub delete_after_seconds: ::core::option::Option<u32>,
     pub __buffa_unknown_fields: ::buffa::UnknownFieldsView<'a>,
 }
 impl<'a> ::buffa::MessageView<'a> for LifecycleView<'a> {
@@ -10041,6 +10084,15 @@ impl<'a> ::buffa::MessageView<'a> for LifecycleView<'a> {
                 )?;
                 view.wake_when_stopped = Some(::buffa::types::decode_bool(&mut cur)?);
             }
+            8u32 => {
+                ::buffa::encoding::check_wire_type(
+                    tag,
+                    ::buffa::encoding::WireType::Varint,
+                )?;
+                view.delete_after_seconds = Some(
+                    ::buffa::types::decode_uint32(&mut cur)?,
+                );
+            }
             _ => {
                 ::buffa::encoding::skip_field_depth(tag, &mut cur, ctx.depth())?;
                 let span_len = before_tag.len() - cur.len();
@@ -10067,6 +10119,7 @@ impl<'a> ::buffa::MessageView<'a> for LifecycleView<'a> {
             stop_after_idle_seconds: self.stop_after_idle_seconds,
             delete_after_idle_seconds: self.delete_after_idle_seconds,
             wake_when_stopped: self.wake_when_stopped,
+            delete_after_seconds: self.delete_after_seconds,
             __buffa_unknown_fields: self.__buffa_unknown_fields.to_owned()?.into(),
             ..::core::default::Default::default()
         })
@@ -10090,6 +10143,9 @@ impl<'a> ::buffa::ViewEncode<'a> for LifecycleView<'a> {
         if self.wake_when_stopped.is_some() {
             size += 1u64 + ::buffa::types::BOOL_ENCODED_LEN as u64;
         }
+        if let Some(v) = self.delete_after_seconds {
+            size += 1u64 + ::buffa::types::uint32_encoded_len(v) as u64;
+        }
         size += self.__buffa_unknown_fields.encoded_len() as u64;
         ::buffa::saturate_size(size)
     }
@@ -10112,6 +10168,9 @@ impl<'a> ::buffa::ViewEncode<'a> for LifecycleView<'a> {
         }
         if let Some(v) = self.wake_when_stopped {
             ::buffa::types::put_bool_field(7u32, v, buf);
+        }
+        if let Some(v) = self.delete_after_seconds {
+            ::buffa::types::put_uint32_field(8u32, v, buf);
         }
         self.__buffa_unknown_fields.write_to(buf);
     }
@@ -10157,6 +10216,13 @@ impl<'__a> ::serde::Serialize for LifecycleView<'__a> {
         }
         if let ::core::option::Option::Some(__v) = self.wake_when_stopped {
             __map.serialize_entry("wake_when_stopped", &__v)?;
+        }
+        if let ::core::option::Option::Some(__v) = self.delete_after_seconds {
+            __map
+                .serialize_entry(
+                    "delete_after_seconds",
+                    &::buffa::json_helpers::ProtoJson(&__v),
+                )?;
         }
         __map.end()
     }
@@ -10276,6 +10342,15 @@ impl LifecycleOwnedView {
     #[must_use]
     pub fn wake_when_stopped(&self) -> ::core::option::Option<bool> {
         self.0.reborrow().wake_when_stopped
+    }
+    /// Any state becomes DELETED (LIFETIME) this many seconds after create_time, busy or idle. 0 =
+    /// never. Absent = never in CreateSandbox, as it was in UpdateSandbox, which refuses one already
+    /// past (INVALID_ARGUMENT). A template's counts from each sandbox's own create_time.
+    ///
+    /// Field 8: `delete_after_seconds`
+    #[must_use]
+    pub fn delete_after_seconds(&self) -> ::core::option::Option<u32> {
+        self.0.reborrow().delete_after_seconds
     }
 }
 impl ::core::convert::From<::buffa::OwnedView<LifecycleView<'static>>>

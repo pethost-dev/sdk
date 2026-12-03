@@ -119,6 +119,7 @@ const fromStateReason: Record<w.StateReason, p.StateReason | undefined> = {
   [w.StateReason.CRASH]: "CRASH",
   [w.StateReason.MAINTENANCE]: "MAINTENANCE",
   [w.StateReason.UNPAID]: "UNPAID",
+  [w.StateReason.LIFETIME]: "LIFETIME",
 };
 const toStateReason: Record<p.StateReason, w.StateReason> = {
   REQUEST: w.StateReason.REQUEST,
@@ -127,6 +128,7 @@ const toStateReason: Record<p.StateReason, w.StateReason> = {
   CRASH: w.StateReason.CRASH,
   MAINTENANCE: w.StateReason.MAINTENANCE,
   UNPAID: w.StateReason.UNPAID,
+  LIFETIME: w.StateReason.LIFETIME,
 };
 
 const fromSize: Record<w.Size, p.Size | undefined> = {
@@ -554,6 +556,7 @@ export function fromSandbox(m: w.Sandbox): p.Sandbox {
     restore: m.restore && fromRestore(m.restore),
     nextState: known(fromSandboxState, m.nextState),
     nextStateTime: m.nextStateTime && toDate(m.nextStateTime),
+    nextStateReason: known(fromStateReason, m.nextStateReason),
     storedBytes: m.storedBytes,
     name: m.name,
   });
@@ -580,6 +583,7 @@ export function toSandbox(m: p.Sandbox): MessageInitShape<typeof w.SandboxSchema
     restore: m.restore && toRestore(m.restore),
     nextState: numbered(toSandboxState, m.nextState),
     nextStateTime: m.nextStateTime && toTimestamp(m.nextStateTime),
+    nextStateReason: numbered(toStateReason, m.nextStateReason),
     storedBytes: m.storedBytes || undefined,
     name: m.name || undefined,
   } satisfies Fields<w.Sandbox>;
@@ -815,6 +819,7 @@ export function fromLifecycle(m: w.Lifecycle): p.Lifecycle {
     stopAfterIdleSeconds: isFieldSet(m, w.LifecycleSchema.field.stopAfterIdleSeconds) ? m.stopAfterIdleSeconds : undefined,
     deleteAfterIdleSeconds: m.deleteAfterIdleSeconds,
     wakeWhenStopped: m.wakeWhenStopped,
+    deleteAfterSeconds: isFieldSet(m, w.LifecycleSchema.field.deleteAfterSeconds) ? m.deleteAfterSeconds : undefined,
   });
 }
 
@@ -824,6 +829,7 @@ export function toLifecycle(m: p.LifecycleInput): MessageInitShape<typeof w.Life
     stopAfterIdleSeconds: m.stopAfterIdleSeconds,
     deleteAfterIdleSeconds: m.deleteAfterIdleSeconds || undefined,
     wakeWhenStopped: m.wakeWhenStopped || undefined,
+    deleteAfterSeconds: m.deleteAfterSeconds,
   } satisfies Fields<w.Lifecycle>;
 }
 

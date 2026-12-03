@@ -362,6 +362,9 @@ pub enum StateReason {
     /// Once something pays, ResumeSandbox starts it, as any STOPPED sandbox; a call wakes it only
     /// when its lifecycle says wake_when_stopped.
     STATE_REASON_UNPAID = 7i32,
+    /// DELETED: its lifecycle's delete_after_seconds since its create_time were over, whether it was
+    /// busy or idle.
+    STATE_REASON_LIFETIME = 8i32,
 }
 impl StateReason {
     ///Idiomatic alias for [`Self::STATE_REASON_UNSPECIFIED`]; `Debug` prints the variant name.
@@ -385,6 +388,9 @@ impl StateReason {
     ///Idiomatic alias for [`Self::STATE_REASON_UNPAID`]; `Debug` prints the variant name.
     #[allow(non_upper_case_globals)]
     pub const Unpaid: Self = Self::STATE_REASON_UNPAID;
+    ///Idiomatic alias for [`Self::STATE_REASON_LIFETIME`]; `Debug` prints the variant name.
+    #[allow(non_upper_case_globals)]
+    pub const Lifetime: Self = Self::STATE_REASON_LIFETIME;
 }
 impl ::core::default::Default for StateReason {
     fn default() -> Self {
@@ -487,6 +493,7 @@ impl ::buffa::Enumeration for StateReason {
             5i32 => ::core::option::Option::Some(Self::STATE_REASON_CRASH),
             6i32 => ::core::option::Option::Some(Self::STATE_REASON_MAINTENANCE),
             7i32 => ::core::option::Option::Some(Self::STATE_REASON_UNPAID),
+            8i32 => ::core::option::Option::Some(Self::STATE_REASON_LIFETIME),
             _ => ::core::option::Option::None,
         }
     }
@@ -502,6 +509,7 @@ impl ::buffa::Enumeration for StateReason {
             Self::STATE_REASON_CRASH => "STATE_REASON_CRASH",
             Self::STATE_REASON_MAINTENANCE => "STATE_REASON_MAINTENANCE",
             Self::STATE_REASON_UNPAID => "STATE_REASON_UNPAID",
+            Self::STATE_REASON_LIFETIME => "STATE_REASON_LIFETIME",
         }
     }
     fn from_proto_name(name: &str) -> ::core::option::Option<Self> {
@@ -523,6 +531,9 @@ impl ::buffa::Enumeration for StateReason {
             "STATE_REASON_UNPAID" => {
                 ::core::option::Option::Some(Self::STATE_REASON_UNPAID)
             }
+            "STATE_REASON_LIFETIME" => {
+                ::core::option::Option::Some(Self::STATE_REASON_LIFETIME)
+            }
             _ => ::core::option::Option::None,
         }
     }
@@ -535,6 +546,7 @@ impl ::buffa::Enumeration for StateReason {
             Self::STATE_REASON_CRASH,
             Self::STATE_REASON_MAINTENANCE,
             Self::STATE_REASON_UNPAID,
+            Self::STATE_REASON_LIFETIME,
         ]
     }
 }
@@ -5675,7 +5687,9 @@ pub const __DELETE_SECRET_REQUEST_JSON_ANY: ::buffa::type_registry::JsonAnyEntry
 /// that one clock (Lifecycle): idle pause_after_idle_seconds, a RUNNING sandbox pauses; idle
 /// stop_after_idle_seconds, a RUNNING or PAUSED one stops, and one whose stop comes no later than
 /// its pause stops without pausing; idle delete_after_idle_seconds, one in any state is deleted,
-/// for a sandbox that should cost no storage once done. Idle a minute or more, a RUNNING one may
+/// for a sandbox that should cost no storage once done. Off that clock, delete_after_seconds after
+/// its create_time, one in any state is deleted whatever happens in it (LIFETIME), for a sandbox
+/// that must not outlive its job however busy it is. Idle a minute or more, a RUNNING one may
 /// pause sooner, whatever its lifecycle, when its server's memory runs short (IDLE, "paused early:
 /// its server's memory ran short").
 ///
@@ -5860,9 +5874,11 @@ pub struct Sandbox {
         skip_serializing_if = "::buffa::json_helpers::skip_if::is_unset_message_field"
     )]
     pub restore: ::buffa::MessageField<Restore, ::buffa::Inline<Restore>>,
-    /// What its lifecycle makes of it next if nothing happens before (IDLE AND WAKE), and when:
-    /// PAUSED, STOPPED or DELETED. Absent while something keeps it awake, or when no timer of its
-    /// lifecycle runs in its state. GetSandbox only.
+    /// What its lifecycle makes of it next (IDLE AND WAKE), when, and why: PAUSED, STOPPED or
+    /// DELETED (IDLE) if nothing happens before, or DELETED (LIFETIME) at the end of its
+    /// delete_after_seconds, whatever happens before, when that comes first. Absent while something
+    /// keeps it awake and it has no delete_after_seconds, or when nothing of its lifecycle runs in its
+    /// state. GetSandbox only.
     ///
     /// Field 23: `next_state`
     #[serde(
@@ -5880,6 +5896,13 @@ pub struct Sandbox {
         ::buffa_types::google::protobuf::Timestamp,
         ::buffa::Inline<::buffa_types::google::protobuf::Timestamp>,
     >,
+    /// Field 27: `next_state_reason`
+    #[serde(
+        rename = "next_state_reason",
+        with = "::buffa::json_helpers::opt_enum",
+        skip_serializing_if = "::core::option::Option::is_none"
+    )]
+    pub next_state_reason: ::core::option::Option<::buffa::EnumValue<StateReason>>,
     /// PAUSED or STOPPED: what it holds of its own, as its server measured it when it entered its
     /// state: PAUSED, its memory and its disk on its server; STOPPED, its disk, which object storage
     /// keeps and Meter.STORED_GIB counts (USAGE).
@@ -5924,6 +5947,7 @@ impl ::core::fmt::Debug for Sandbox {
             .field("restore", &self.restore)
             .field("next_state", &self.next_state)
             .field("next_state_time", &self.next_state_time)
+            .field("next_state_reason", &self.next_state_reason)
             .field("stored_bytes", &self.stored_bytes)
             .field("name", &self.name)
             .finish()
@@ -6029,6 +6053,16 @@ impl Sandbox {
         value: impl Into<::buffa::EnumValue<SandboxState>>,
     ) -> Self {
         self.next_state = Some(value.into());
+        self
+    }
+    #[must_use = "with_* setters return `self` by value; assign or chain the result"]
+    #[inline]
+    ///Sets [`Self::next_state_reason`] to `Some(value)`, consuming and returning `self`.
+    pub fn with_next_state_reason(
+        mut self,
+        value: impl Into<::buffa::EnumValue<StateReason>>,
+    ) -> Self {
+        self.next_state_reason = Some(value.into());
         self
     }
     #[must_use = "with_* setters return `self` by value; assign or chain the result"]
@@ -6177,6 +6211,9 @@ impl ::buffa::Message for Sandbox {
         if let Some(ref v) = self.name {
             size += 2u64 + ::buffa::types::string_encoded_len(v) as u64;
         }
+        if let Some(ref v) = self.next_state_reason {
+            size += 2u64 + ::buffa::types::int32_encoded_len(v.to_i32()) as u64;
+        }
         size += self.__buffa_unknown_fields.encoded_len() as u64;
         ::buffa::saturate_size(size)
     }
@@ -6294,6 +6331,9 @@ impl ::buffa::Message for Sandbox {
         }
         if let Some(ref v) = self.name {
             ::buffa::types::put_string_field(26u32, v, buf);
+        }
+        if let Some(ref v) = self.next_state_reason {
+            ::buffa::types::put_int32_field(27u32, v.to_i32(), buf);
         }
         self.__buffa_unknown_fields.write_to(buf);
     }
@@ -6532,6 +6572,15 @@ impl ::buffa::Message for Sandbox {
                     buf,
                 )?;
             }
+            27u32 => {
+                ::buffa::encoding::check_wire_type(
+                    tag,
+                    ::buffa::encoding::WireType::Varint,
+                )?;
+                self.next_state_reason = ::core::option::Option::Some(
+                    ::buffa::EnumValue::from(::buffa::types::decode_int32(buf)?),
+                );
+            }
             _ => {
                 self.__buffa_unknown_fields
                     .push(::buffa::encoding::decode_unknown_field(tag, buf, ctx)?);
@@ -6561,6 +6610,7 @@ impl ::buffa::Message for Sandbox {
         self.next_state_time = ::buffa::MessageField::none();
         self.stored_bytes = ::core::option::Option::None;
         self.name = ::core::option::Option::None;
+        self.next_state_reason = ::core::option::Option::None;
         self.__buffa_unknown_fields.clear();
     }
 }
@@ -9619,7 +9669,8 @@ pub const __SANDBOX_SETTINGS_JSON_ANY: ::buffa::type_registry::JsonAnyEntry = ::
     from_json: ::buffa::type_registry::any_from_json::<SandboxSettings>,
     is_wkt: false,
 };
-/// When an idle sandbox pauses, stops and is deleted: three timers on one clock.
+/// When an idle sandbox pauses, stops and is deleted: three timers on one clock, the time it has
+/// been idle; and when it is deleted however busy it is, a lifetime counted from its create.
 #[derive(Clone, PartialEq, Default)]
 #[derive(::serde::Serialize, ::serde::Deserialize)]
 #[serde(default)]
@@ -9659,6 +9710,17 @@ pub struct Lifecycle {
         skip_serializing_if = "::core::option::Option::is_none"
     )]
     pub wake_when_stopped: ::core::option::Option<bool>,
+    /// Any state becomes DELETED (LIFETIME) this many seconds after create_time, busy or idle. 0 =
+    /// never. Absent = never in CreateSandbox, as it was in UpdateSandbox, which refuses one already
+    /// past (INVALID_ARGUMENT). A template's counts from each sandbox's own create_time.
+    ///
+    /// Field 8: `delete_after_seconds`
+    #[serde(
+        rename = "delete_after_seconds",
+        with = "::buffa::json_helpers::opt_uint32",
+        skip_serializing_if = "::core::option::Option::is_none"
+    )]
+    pub delete_after_seconds: ::core::option::Option<u32>,
     #[serde(skip)]
     #[doc(hidden)]
     pub __buffa_unknown_fields: ::buffa::UnknownFields,
@@ -9670,6 +9732,7 @@ impl ::core::fmt::Debug for Lifecycle {
             .field("stop_after_idle_seconds", &self.stop_after_idle_seconds)
             .field("delete_after_idle_seconds", &self.delete_after_idle_seconds)
             .field("wake_when_stopped", &self.wake_when_stopped)
+            .field("delete_after_seconds", &self.delete_after_seconds)
             .finish()
     }
 }
@@ -9709,6 +9772,13 @@ impl Lifecycle {
         self.wake_when_stopped = Some(value);
         self
     }
+    #[must_use = "with_* setters return `self` by value; assign or chain the result"]
+    #[inline]
+    ///Sets [`Self::delete_after_seconds`] to `Some(value)`, consuming and returning `self`.
+    pub fn with_delete_after_seconds(mut self, value: u32) -> Self {
+        self.delete_after_seconds = Some(value);
+        self
+    }
 }
 ::buffa::impl_default_instance!(Lifecycle);
 impl ::buffa::MessageName for Lifecycle {
@@ -9742,6 +9812,9 @@ impl ::buffa::Message for Lifecycle {
         if self.wake_when_stopped.is_some() {
             size += 1u64 + ::buffa::types::BOOL_ENCODED_LEN as u64;
         }
+        if let Some(v) = self.delete_after_seconds {
+            size += 1u64 + ::buffa::types::uint32_encoded_len(v) as u64;
+        }
         size += self.__buffa_unknown_fields.encoded_len() as u64;
         ::buffa::saturate_size(size)
     }
@@ -9763,6 +9836,9 @@ impl ::buffa::Message for Lifecycle {
         }
         if let Some(v) = self.wake_when_stopped {
             ::buffa::types::put_bool_field(7u32, v, buf);
+        }
+        if let Some(v) = self.delete_after_seconds {
+            ::buffa::types::put_uint32_field(8u32, v, buf);
         }
         self.__buffa_unknown_fields.write_to(buf);
     }
@@ -9813,6 +9889,15 @@ impl ::buffa::Message for Lifecycle {
                     ::buffa::types::decode_bool(buf)?,
                 );
             }
+            8u32 => {
+                ::buffa::encoding::check_wire_type(
+                    tag,
+                    ::buffa::encoding::WireType::Varint,
+                )?;
+                self.delete_after_seconds = ::core::option::Option::Some(
+                    ::buffa::types::decode_uint32(buf)?,
+                );
+            }
             _ => {
                 self.__buffa_unknown_fields
                     .push(::buffa::encoding::decode_unknown_field(tag, buf, ctx)?);
@@ -9825,6 +9910,7 @@ impl ::buffa::Message for Lifecycle {
         self.pause_after_idle_seconds = ::core::option::Option::None;
         self.stop_after_idle_seconds = ::core::option::Option::None;
         self.wake_when_stopped = ::core::option::Option::None;
+        self.delete_after_seconds = ::core::option::Option::None;
         self.__buffa_unknown_fields.clear();
     }
 }

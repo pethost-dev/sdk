@@ -180,9 +180,11 @@ type DeleteSecretRequest struct {
 // [Lifecycle.PauseAfterIdleSeconds], a RUNNING sandbox pauses; idle
 // [Lifecycle.StopAfterIdleSeconds], a RUNNING or PAUSED one stops, and one whose stop comes no
 // later than its pause stops without pausing; idle [Lifecycle.DeleteAfterIdleSeconds], one in
-// any state is deleted, for a sandbox that should cost no storage once done. Idle a minute or
-// more, a RUNNING one may pause sooner, whatever its lifecycle, when its server's memory runs
-// short (IDLE, "paused early: its server's memory ran short").
+// any state is deleted, for a sandbox that should cost no storage once done. Off that clock,
+// [Lifecycle.DeleteAfterSeconds] after its CreateTime, one in any state is deleted whatever
+// happens in it (LIFETIME), for a sandbox that must not outlive its job however busy it is.
+// Idle a minute or more, a RUNNING one may pause sooner, whatever its lifecycle, when its
+// server's memory runs short (IDLE, "paused early: its server's memory ran short").
 //
 // Any call of SandboxRuntimeService, SSH login or request to a port first resumes a PAUSED
 // sandbox, on its server. A STOPPED one wakes so only when its lifecycle says
@@ -252,11 +254,14 @@ type Sandbox struct {
 	// STOPPED while its disk is fetched from object storage for a start: how far that is. Absent
 	// otherwise.
 	Restore *Restore
-	// What its lifecycle makes of it next if nothing happens before (IDLE AND WAKE), and when:
-	// PAUSED, STOPPED or DELETED. Absent while something keeps it awake, or when no timer of its
-	// lifecycle runs in its state. [Client.GetSandbox] only.
-	NextState     SandboxState
-	NextStateTime time.Time
+	// What its lifecycle makes of it next (IDLE AND WAKE), when, and why: PAUSED, STOPPED or
+	// DELETED (IDLE) if nothing happens before, or DELETED (LIFETIME) at the end of its
+	// [Lifecycle.DeleteAfterSeconds], whatever happens before, when that comes first. Absent while
+	// something keeps it awake and it has no [Lifecycle.DeleteAfterSeconds], or when nothing of
+	// its lifecycle runs in its state. [Client.GetSandbox] only.
+	NextState       SandboxState
+	NextStateTime   time.Time
+	NextStateReason StateReason
 	// PAUSED or STOPPED: what it holds of its own, as its server measured it when it entered its
 	// state: PAUSED, its memory and its disk on its server; STOPPED, its disk, which object
 	// storage keeps and Meter.STORED_GIB counts (USAGE).
@@ -428,7 +433,9 @@ type SandboxSettings struct {
 	unknown string
 }
 
-// When an idle sandbox pauses, stops and is deleted: three timers on one clock.
+// When an idle sandbox pauses, stops and is deleted: three timers on one clock, the time it
+// has been idle; and when it is deleted however busy it is, a lifetime counted from its
+// create.
 type Lifecycle struct {
 	// RUNNING becomes PAUSED (IDLE). Absent = 300; 0 = never.
 	PauseAfterIdleSeconds *uint32
@@ -438,6 +445,11 @@ type Lifecycle struct {
 	DeleteAfterIdleSeconds uint32
 	// True = a STOPPED sandbox wakes as a PAUSED one does, its vCPUs counted while STOPPED.
 	WakeWhenStopped bool
+	// Any state becomes DELETED (LIFETIME) this many seconds after CreateTime, busy or idle. 0 =
+	// never. Absent = never in [Client.CreateSandbox], as it was in [Client.UpdateSandbox], which
+	// refuses one already past ([CodeInvalidArgument]). A template's counts from each sandbox's
+	// own CreateTime.
+	DeleteAfterSeconds *uint32
 
 	// What a newer API sent in this message that this version of the package has no field
 	// for. It goes back as it came when the message is sent.
@@ -1655,7 +1667,7 @@ func (v SandboxState) String() string {
 // Why a sandbox is in its state, or changed state.
 //
 // The API may add values: one that this version of the package does not know keeps its number
-// and prints as "StateReason(8)".
+// and prints as "StateReason(9)".
 type StateReason int32
 
 const (
@@ -1683,10 +1695,13 @@ const (
 	// PAUSED. Once something pays, [Client.ResumeSandbox] starts it, as any STOPPED sandbox; a
 	// call wakes it only when its lifecycle says [Lifecycle.WakeWhenStopped].
 	StateReasonUnpaid StateReason = 7
+	// DELETED: its lifecycle's [Lifecycle.DeleteAfterSeconds] since its CreateTime were over,
+	// whether it was busy or idle.
+	StateReasonLifetime StateReason = 8
 )
 
-// String is the value's name as the API's documentation writes it: "UNPAID" for
-// [StateReasonUnpaid].
+// String is the value's name as the API's documentation writes it: "LIFETIME" for
+// [StateReasonLifetime].
 func (v StateReason) String() string {
 	switch v {
 	case StateReasonUnspecified:
@@ -1703,6 +1718,8 @@ func (v StateReason) String() string {
 		return "MAINTENANCE"
 	case StateReasonUnpaid:
 		return "UNPAID"
+	case StateReasonLifetime:
+		return "LIFETIME"
 	}
 	return "StateReason(" + strconv.Itoa(int(v)) + ")"
 }

@@ -78,6 +78,8 @@ class StateReason(OpenEnum):
         UNPAID: Nothing pays for its workspace's usage (Billing.suspended): STOPPED, from RUNNING or PAUSED.
             Once something pays, resume_sandbox starts it, as any STOPPED sandbox; a call wakes it only
             when its lifecycle says wake_when_stopped.
+        LIFETIME: DELETED: its lifecycle's delete_after_seconds since its create_time were over, whether it was
+            busy or idle.
     """
 
     UNSPECIFIED = 0
@@ -113,6 +115,11 @@ class StateReason(OpenEnum):
     """Nothing pays for its workspace's usage (Billing.suspended): STOPPED, from RUNNING or PAUSED.
     Once something pays, resume_sandbox starts it, as any STOPPED sandbox; a call wakes it only
     when its lifecycle says wake_when_stopped.
+    """
+
+    LIFETIME = 8
+    """DELETED: its lifecycle's delete_after_seconds since its create_time were over, whether it was
+    busy or idle.
     """
 
 
@@ -806,7 +813,9 @@ class Sandbox:
     that one clock (Lifecycle): idle pause_after_idle_seconds, a RUNNING sandbox pauses; idle
     stop_after_idle_seconds, a RUNNING or PAUSED one stops, and one whose stop comes no later than
     its pause stops without pausing; idle delete_after_idle_seconds, one in any state is deleted,
-    for a sandbox that should cost no storage once done. Idle a minute or more, a RUNNING one may
+    for a sandbox that should cost no storage once done. Off that clock, delete_after_seconds after
+    its create_time, one in any state is deleted whatever happens in it (LIFETIME), for a sandbox
+    that must not outlive its job however busy it is. Idle a minute or more, a RUNNING one may
     pause sooner, whatever its lifecycle, when its server's memory runs short (IDLE, "paused early:
     its server's memory ran short").
 
@@ -861,9 +870,11 @@ class Sandbox:
             tool's answer leaves it out: connect_sandbox gives it to an agent that asks.
         restore: STOPPED while its disk is fetched from object storage for a start: how far that is. Absent
             otherwise.
-        next_state: What its lifecycle makes of it next if nothing happens before (IDLE AND WAKE), and when:
-            PAUSED, STOPPED or DELETED. Absent while something keeps it awake, or when no timer of its
-            lifecycle runs in its state. get_sandbox only.
+        next_state: What its lifecycle makes of it next (IDLE AND WAKE), when, and why: PAUSED, STOPPED or
+            DELETED (IDLE) if nothing happens before, or DELETED (LIFETIME) at the end of its
+            delete_after_seconds, whatever happens before, when that comes first. Absent while something
+            keeps it awake and it has no delete_after_seconds, or when nothing of its lifecycle runs in its
+            state. get_sandbox only.
         stored_bytes: PAUSED or STOPPED: what it holds of its own, as its server measured it when it entered its
             state: PAUSED, its memory and its disk on its server; STOPPED, its disk, which object storage
             keeps and Meter.STORED_GIB counts (USAGE).
@@ -932,12 +943,16 @@ class Sandbox:
     """
 
     next_state: SandboxState = SandboxState.UNSPECIFIED
-    """What its lifecycle makes of it next if nothing happens before (IDLE AND WAKE), and when:
-    PAUSED, STOPPED or DELETED. Absent while something keeps it awake, or when no timer of its
-    lifecycle runs in its state. get_sandbox only.
+    """What its lifecycle makes of it next (IDLE AND WAKE), when, and why: PAUSED, STOPPED or
+    DELETED (IDLE) if nothing happens before, or DELETED (LIFETIME) at the end of its
+    delete_after_seconds, whatever happens before, when that comes first. Absent while something
+    keeps it awake and it has no delete_after_seconds, or when nothing of its lifecycle runs in its
+    state. get_sandbox only.
     """
 
     next_state_time: datetime | None = None
+
+    next_state_reason: StateReason = StateReason.UNSPECIFIED
 
     stored_bytes: int = 0
     """PAUSED or STOPPED: what it holds of its own, as its server measured it when it entered its
@@ -1207,13 +1222,17 @@ class SandboxSettings:
 @final
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Lifecycle:
-    """When an idle sandbox pauses, stops and is deleted: three timers on one clock.
+    """When an idle sandbox pauses, stops and is deleted: three timers on one clock, the time it has
+    been idle; and when it is deleted however busy it is, a lifetime counted from its create.
 
     Attributes:
         pause_after_idle_seconds: RUNNING becomes PAUSED (IDLE). Absent = 300; 0 = never.
         stop_after_idle_seconds: RUNNING or PAUSED becomes STOPPED (IDLE). Absent = 1800; 0 = never.
         delete_after_idle_seconds: Any state becomes DELETED (IDLE). 0 = never.
         wake_when_stopped: True = a STOPPED sandbox wakes as a PAUSED one does, its vCPUs counted while STOPPED.
+        delete_after_seconds: Any state becomes DELETED (LIFETIME) this many seconds after create_time, busy or idle. 0 =
+            never. Absent = never in create_sandbox, as it was in update_sandbox, which refuses one already
+            past (InvalidArgumentError). A template's counts from each sandbox's own create_time.
     """
 
     pause_after_idle_seconds: int | None = None
@@ -1227,6 +1246,12 @@ class Lifecycle:
 
     wake_when_stopped: bool = False
     """True = a STOPPED sandbox wakes as a PAUSED one does, its vCPUs counted while STOPPED."""
+
+    delete_after_seconds: int | None = None
+    """Any state becomes DELETED (LIFETIME) this many seconds after create_time, busy or idle. 0 =
+    never. Absent = never in create_sandbox, as it was in update_sandbox, which refuses one already
+    past (InvalidArgumentError). A template's counts from each sandbox's own create_time.
+    """
 
     def to_dict(self) -> dict[str, Any]:
         """This message as the API's JSON has it, for `json.dumps`: a key is the API's name of a field, an

@@ -306,7 +306,7 @@ mod samples {
     }
 
     pub fn state_reason(k: usize) -> types::StateReason {
-        match k % 8 {
+        match k % 9 {
             0 => types::StateReason::Unspecified,
             1 => types::StateReason::Request,
             2 => types::StateReason::Idle,
@@ -314,7 +314,8 @@ mod samples {
             4 => types::StateReason::Crash,
             5 => types::StateReason::Maintenance,
             6 => types::StateReason::Unpaid,
-            _ => types::StateReason::Unrecognized(8),
+            7 => types::StateReason::Lifetime,
+            _ => types::StateReason::Unrecognized(9),
         }
     }
 
@@ -597,6 +598,7 @@ mod samples {
             message.restore = states::maybe(k, samples::restore(k + 16, later));
             message.next_state = samples::sandbox_state(k + 17);
             message.next_state_time = states::maybe(k, states::time(states::number(24, k + 18)));
+            message.next_state_reason = samples::state_reason(k + 19);
             message.stored_bytes = states::plain(k, -(i64::from(states::number(25, k)) << 44));
             message.name = states::plain(k, states::text("name", k));
         })
@@ -720,6 +722,7 @@ mod samples {
             stop_after_idle_seconds: states::marked(k, states::number(6, k)),
             delete_after_idle_seconds: states::plain(k, states::number(2, k)),
             wake_when_stopped: states::flag(1, k),
+            delete_after_seconds: states::marked(k, states::number(8, k)),
         }
     }
 
@@ -1603,7 +1606,7 @@ mod on_wire {
 
     pub fn state_reason(k: usize) -> buffa::EnumValue<wire::StateReason> {
         // By the proto's numbers: the variants' names are the converters' to get right.
-        let number = match k % 8 {
+        let number = match k % 9 {
             0 => 0,
             1 => 1,
             2 => 2,
@@ -1611,7 +1614,8 @@ mod on_wire {
             4 => 5,
             5 => 6,
             6 => 7,
-            _ => 8,
+            7 => 8,
+            _ => 9,
         };
         buffa::EnumValue::from(number)
     }
@@ -1984,6 +1988,7 @@ mod on_wire {
             restore: states::maybe(k, on_wire::restore(k + 16, received)).into(),
             next_state: states::set(on_wire::sandbox_state(k + 17)),
             next_state_time: states::maybe(k, states::time_on_wire(states::number(24, k + 18))).into(),
+            next_state_reason: states::set(on_wire::state_reason(k + 19)),
             stored_bytes: states::present(states::plain(k, -(i64::from(states::number(25, k)) << 44))),
             name: states::present(states::plain(k, states::text("name", k))),
             ..Default::default()
@@ -2182,6 +2187,7 @@ mod on_wire {
             stop_after_idle_seconds: states::marked(k, states::number(6, k)),
             delete_after_idle_seconds: states::present(states::plain(k, states::number(2, k))),
             wake_when_stopped: states::present(states::flag(1, k)),
+            delete_after_seconds: states::marked(k, states::number(8, k)),
             ..Default::default()
         };
         if received && k % 2 == 1 {
@@ -4785,7 +4791,7 @@ async fn secret_is_received() {
 
 #[tokio::test]
 async fn sandbox_is_received() {
-    for k in 0..8 {
+    for k in 0..9 {
         let answer = ok(&on_wire::sandbox(k, true));
         let expected = samples::sandbox(k, true);
 
@@ -5388,7 +5394,7 @@ async fn metrics_point_is_received() {
 
 #[tokio::test]
 async fn lifecycle_event_is_received() {
-    for k in 0..8 {
+    for k in 0..9 {
         let answer = streamed(
             &[states::make(|message: &mut wire::SandboxEvent| {
                 message.event = Some(wire::__buffa::oneof::sandbox_event::Event::Lifecycle(Box::new(
@@ -6151,8 +6157,9 @@ fn state_reason_is_json() {
         "STATE_REASON_CRASH",
         "STATE_REASON_MAINTENANCE",
         "STATE_REASON_UNPAID",
+        "STATE_REASON_LIFETIME",
     ];
-    an_enum_is_json(&names, 8, samples::state_reason);
+    an_enum_is_json(&names, 9, samples::state_reason);
 }
 
 #[test]
@@ -6446,10 +6453,11 @@ fn sandbox_is_json() {
         "restore",
         "next_state",
         "next_state_time",
+        "next_state_reason",
         "stored_bytes",
         "name",
     ];
-    a_message_is_json(8, &names, samples::sandbox, on_wire::sandbox);
+    a_message_is_json(9, &names, samples::sandbox, on_wire::sandbox);
 }
 
 #[test]
@@ -6590,6 +6598,7 @@ fn lifecycle_is_json() {
         "stop_after_idle_seconds",
         "delete_after_idle_seconds",
         "wake_when_stopped",
+        "delete_after_seconds",
     ];
     a_message_is_json(3, &names, samples::lifecycle, on_wire::lifecycle);
 }
@@ -6715,7 +6724,7 @@ fn sandbox_event_is_json() {
 #[test]
 fn lifecycle_event_is_json() {
     let names = ["change", "reason", "size", "disk_gib", "state_message"];
-    a_message_is_json(8, &names, samples::lifecycle_event, on_wire::lifecycle_event);
+    a_message_is_json(9, &names, samples::lifecycle_event, on_wire::lifecycle_event);
 }
 
 #[test]

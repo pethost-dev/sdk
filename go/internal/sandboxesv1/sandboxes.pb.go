@@ -36,9 +36,9 @@
 // IDLE AND WAKE
 //   Idle: no runtime call, SSH session, request to a port, agent turn or keep_awake command.
 //   Lifecycle pauses an idle sandbox after 300 s, stops it after 1800 s and never deletes it, each
-//   timer off with 0. Any runtime call, SSH login or request to a port resumes a PAUSED sandbox;
-//   a STOPPED one only with wake_when_stopped, else `FAILED_PRECONDITION` + Stopped:
-//   ResumeSandbox starts it.
+//   timer off with 0; delete_after_seconds deletes it that long after its create, busy or idle.
+//   Any runtime call, SSH login or request to a port resumes a PAUSED sandbox; a STOPPED one only
+//   with wake_when_stopped, else `FAILED_PRECONDITION` + Stopped: ResumeSandbox starts it.
 //
 // PORTS AND TOKENS
 //   Connection.token is the runtime API's bearer and the SSH password: a root credential, for a
@@ -52,8 +52,8 @@
 //
 // USAGE
 //   RUNNING counts its size's seconds, each run rounded up to a second, 10 s at least; PAUSED its
-//   paused price; STOPPED the GiB it stores. Delete a one-off sandbox when done (DeleteSandbox, or
-//   delete_after_idle_seconds).
+//   paused price; STOPPED the GiB it stores. Delete a one-off sandbox when done (DeleteSandbox,
+//   delete_after_idle_seconds, or delete_after_seconds for one that must not outlive its job).
 //
 // CONVENTIONS
 //   - Units are in field names, times RFC 3339; absent = 0, false or empty unless a field says
@@ -213,6 +213,9 @@ const (
 	// Once something pays, ResumeSandbox starts it, as any STOPPED sandbox; a call wakes it only
 	// when its lifecycle says wake_when_stopped.
 	StateReason_STATE_REASON_UNPAID StateReason = 7
+	// DELETED: its lifecycle's delete_after_seconds since its create_time were over, whether it was
+	// busy or idle.
+	StateReason_STATE_REASON_LIFETIME StateReason = 8
 )
 
 // Enum value maps for StateReason.
@@ -225,6 +228,7 @@ var (
 		5: "STATE_REASON_CRASH",
 		6: "STATE_REASON_MAINTENANCE",
 		7: "STATE_REASON_UNPAID",
+		8: "STATE_REASON_LIFETIME",
 	}
 	StateReason_value = map[string]int32{
 		"STATE_REASON_UNSPECIFIED": 0,
@@ -234,6 +238,7 @@ var (
 		"STATE_REASON_CRASH":       5,
 		"STATE_REASON_MAINTENANCE": 6,
 		"STATE_REASON_UNPAID":      7,
+		"STATE_REASON_LIFETIME":    8,
 	}
 )
 
@@ -2777,7 +2782,9 @@ func (b0 DeleteSecretRequest_builder) Build() *DeleteSecretRequest {
 // that one clock (Lifecycle): idle pause_after_idle_seconds, a RUNNING sandbox pauses; idle
 // stop_after_idle_seconds, a RUNNING or PAUSED one stops, and one whose stop comes no later than
 // its pause stops without pausing; idle delete_after_idle_seconds, one in any state is deleted,
-// for a sandbox that should cost no storage once done. Idle a minute or more, a RUNNING one may
+// for a sandbox that should cost no storage once done. Off that clock, delete_after_seconds after
+// its create_time, one in any state is deleted whatever happens in it (LIFETIME), for a sandbox
+// that must not outlive its job however busy it is. Idle a minute or more, a RUNNING one may
 // pause sooner, whatever its lifecycle, when its server's memory runs short (IDLE, "paused early:
 // its server's memory ran short").
 //
@@ -2812,32 +2819,33 @@ func (b0 DeleteSecretRequest_builder) Build() *DeleteSecretRequest {
 // workspace (Billing.suspended), its RUNNING and PAUSED sandboxes are STOPPED (UNPAID), and none of them
 // starts.
 type Sandbox struct {
-	state                    protoimpl.MessageState `protogen:"opaque.v1"`
-	xxx_hidden_SandboxId     *string                `protobuf:"bytes,1,opt,name=sandbox_id,json=sandboxId"`
-	xxx_hidden_State         SandboxState           `protobuf:"varint,2,opt,name=state,enum=pethost.sandboxes.v1.SandboxState"`
-	xxx_hidden_StateReason   StateReason            `protobuf:"varint,3,opt,name=state_reason,json=stateReason,enum=pethost.sandboxes.v1.StateReason"`
-	xxx_hidden_StateMessage  *string                `protobuf:"bytes,4,opt,name=state_message,json=stateMessage"`
-	xxx_hidden_StateTime     *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=state_time,json=stateTime"`
-	xxx_hidden_Template      *string                `protobuf:"bytes,6,opt,name=template"`
-	xxx_hidden_Labels        *[]*Label              `protobuf:"bytes,9,rep,name=labels"`
-	xxx_hidden_Settings      *SandboxSettings       `protobuf:"bytes,10,opt,name=settings"`
-	xxx_hidden_Revision      int64                  `protobuf:"varint,11,opt,name=revision"`
-	xxx_hidden_DiskGib       int32                  `protobuf:"varint,12,opt,name=disk_gib,json=diskGib"`
-	xxx_hidden_Desktop       *Desktop               `protobuf:"bytes,14,opt,name=desktop"`
-	xxx_hidden_SshCommand    *string                `protobuf:"bytes,15,opt,name=ssh_command,json=sshCommand"`
-	xxx_hidden_PanelUrl      *string                `protobuf:"bytes,16,opt,name=panel_url,json=panelUrl"`
-	xxx_hidden_CreateTime    *timestamppb.Timestamp `protobuf:"bytes,17,opt,name=create_time,json=createTime"`
-	xxx_hidden_Usage         *Usage                 `protobuf:"bytes,19,opt,name=usage"`
-	xxx_hidden_Connection    *Connection            `protobuf:"bytes,20,opt,name=connection"`
-	xxx_hidden_Restore       *Restore               `protobuf:"bytes,22,opt,name=restore"`
-	xxx_hidden_NextState     SandboxState           `protobuf:"varint,23,opt,name=next_state,json=nextState,enum=pethost.sandboxes.v1.SandboxState"`
-	xxx_hidden_NextStateTime *timestamppb.Timestamp `protobuf:"bytes,24,opt,name=next_state_time,json=nextStateTime"`
-	xxx_hidden_StoredBytes   int64                  `protobuf:"varint,25,opt,name=stored_bytes,json=storedBytes"`
-	xxx_hidden_Name          *string                `protobuf:"bytes,26,opt,name=name"`
-	XXX_raceDetectHookData   protoimpl.RaceDetectHookData
-	XXX_presence             [1]uint32
-	unknownFields            protoimpl.UnknownFields
-	sizeCache                protoimpl.SizeCache
+	state                      protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_SandboxId       *string                `protobuf:"bytes,1,opt,name=sandbox_id,json=sandboxId"`
+	xxx_hidden_State           SandboxState           `protobuf:"varint,2,opt,name=state,enum=pethost.sandboxes.v1.SandboxState"`
+	xxx_hidden_StateReason     StateReason            `protobuf:"varint,3,opt,name=state_reason,json=stateReason,enum=pethost.sandboxes.v1.StateReason"`
+	xxx_hidden_StateMessage    *string                `protobuf:"bytes,4,opt,name=state_message,json=stateMessage"`
+	xxx_hidden_StateTime       *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=state_time,json=stateTime"`
+	xxx_hidden_Template        *string                `protobuf:"bytes,6,opt,name=template"`
+	xxx_hidden_Labels          *[]*Label              `protobuf:"bytes,9,rep,name=labels"`
+	xxx_hidden_Settings        *SandboxSettings       `protobuf:"bytes,10,opt,name=settings"`
+	xxx_hidden_Revision        int64                  `protobuf:"varint,11,opt,name=revision"`
+	xxx_hidden_DiskGib         int32                  `protobuf:"varint,12,opt,name=disk_gib,json=diskGib"`
+	xxx_hidden_Desktop         *Desktop               `protobuf:"bytes,14,opt,name=desktop"`
+	xxx_hidden_SshCommand      *string                `protobuf:"bytes,15,opt,name=ssh_command,json=sshCommand"`
+	xxx_hidden_PanelUrl        *string                `protobuf:"bytes,16,opt,name=panel_url,json=panelUrl"`
+	xxx_hidden_CreateTime      *timestamppb.Timestamp `protobuf:"bytes,17,opt,name=create_time,json=createTime"`
+	xxx_hidden_Usage           *Usage                 `protobuf:"bytes,19,opt,name=usage"`
+	xxx_hidden_Connection      *Connection            `protobuf:"bytes,20,opt,name=connection"`
+	xxx_hidden_Restore         *Restore               `protobuf:"bytes,22,opt,name=restore"`
+	xxx_hidden_NextState       SandboxState           `protobuf:"varint,23,opt,name=next_state,json=nextState,enum=pethost.sandboxes.v1.SandboxState"`
+	xxx_hidden_NextStateTime   *timestamppb.Timestamp `protobuf:"bytes,24,opt,name=next_state_time,json=nextStateTime"`
+	xxx_hidden_NextStateReason StateReason            `protobuf:"varint,27,opt,name=next_state_reason,json=nextStateReason,enum=pethost.sandboxes.v1.StateReason"`
+	xxx_hidden_StoredBytes     int64                  `protobuf:"varint,25,opt,name=stored_bytes,json=storedBytes"`
+	xxx_hidden_Name            *string                `protobuf:"bytes,26,opt,name=name"`
+	XXX_raceDetectHookData     protoimpl.RaceDetectHookData
+	XXX_presence               [1]uint32
+	unknownFields              protoimpl.UnknownFields
+	sizeCache                  protoimpl.SizeCache
 }
 
 func (x *Sandbox) Reset() {
@@ -3021,6 +3029,15 @@ func (x *Sandbox) GetNextStateTime() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *Sandbox) GetNextStateReason() StateReason {
+	if x != nil {
+		if protoimpl.X.Present(&(x.XXX_presence[0]), 19) {
+			return x.xxx_hidden_NextStateReason
+		}
+	}
+	return StateReason_STATE_REASON_UNSPECIFIED
+}
+
 func (x *Sandbox) GetStoredBytes() int64 {
 	if x != nil {
 		return x.xxx_hidden_StoredBytes
@@ -3040,22 +3057,22 @@ func (x *Sandbox) GetName() string {
 
 func (x *Sandbox) SetSandboxId(v string) {
 	x.xxx_hidden_SandboxId = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 21)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 22)
 }
 
 func (x *Sandbox) SetState(v SandboxState) {
 	x.xxx_hidden_State = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 21)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 22)
 }
 
 func (x *Sandbox) SetStateReason(v StateReason) {
 	x.xxx_hidden_StateReason = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 21)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 22)
 }
 
 func (x *Sandbox) SetStateMessage(v string) {
 	x.xxx_hidden_StateMessage = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 21)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 22)
 }
 
 func (x *Sandbox) SetStateTime(v *timestamppb.Timestamp) {
@@ -3064,7 +3081,7 @@ func (x *Sandbox) SetStateTime(v *timestamppb.Timestamp) {
 
 func (x *Sandbox) SetTemplate(v string) {
 	x.xxx_hidden_Template = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 21)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 22)
 }
 
 func (x *Sandbox) SetLabels(v []*Label) {
@@ -3077,12 +3094,12 @@ func (x *Sandbox) SetSettings(v *SandboxSettings) {
 
 func (x *Sandbox) SetRevision(v int64) {
 	x.xxx_hidden_Revision = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 8, 21)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 8, 22)
 }
 
 func (x *Sandbox) SetDiskGib(v int32) {
 	x.xxx_hidden_DiskGib = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 9, 21)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 9, 22)
 }
 
 func (x *Sandbox) SetDesktop(v *Desktop) {
@@ -3091,12 +3108,12 @@ func (x *Sandbox) SetDesktop(v *Desktop) {
 
 func (x *Sandbox) SetSshCommand(v string) {
 	x.xxx_hidden_SshCommand = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 11, 21)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 11, 22)
 }
 
 func (x *Sandbox) SetPanelUrl(v string) {
 	x.xxx_hidden_PanelUrl = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 12, 21)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 12, 22)
 }
 
 func (x *Sandbox) SetCreateTime(v *timestamppb.Timestamp) {
@@ -3117,21 +3134,26 @@ func (x *Sandbox) SetRestore(v *Restore) {
 
 func (x *Sandbox) SetNextState(v SandboxState) {
 	x.xxx_hidden_NextState = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 17, 21)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 17, 22)
 }
 
 func (x *Sandbox) SetNextStateTime(v *timestamppb.Timestamp) {
 	x.xxx_hidden_NextStateTime = v
 }
 
+func (x *Sandbox) SetNextStateReason(v StateReason) {
+	x.xxx_hidden_NextStateReason = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 19, 22)
+}
+
 func (x *Sandbox) SetStoredBytes(v int64) {
 	x.xxx_hidden_StoredBytes = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 19, 21)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 20, 22)
 }
 
 func (x *Sandbox) SetName(v string) {
 	x.xxx_hidden_Name = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 20, 21)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 21, 22)
 }
 
 func (x *Sandbox) HasSandboxId() bool {
@@ -3260,18 +3282,25 @@ func (x *Sandbox) HasNextStateTime() bool {
 	return x.xxx_hidden_NextStateTime != nil
 }
 
-func (x *Sandbox) HasStoredBytes() bool {
+func (x *Sandbox) HasNextStateReason() bool {
 	if x == nil {
 		return false
 	}
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 19)
 }
 
-func (x *Sandbox) HasName() bool {
+func (x *Sandbox) HasStoredBytes() bool {
 	if x == nil {
 		return false
 	}
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 20)
+}
+
+func (x *Sandbox) HasName() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 21)
 }
 
 func (x *Sandbox) ClearSandboxId() {
@@ -3356,13 +3385,18 @@ func (x *Sandbox) ClearNextStateTime() {
 	x.xxx_hidden_NextStateTime = nil
 }
 
-func (x *Sandbox) ClearStoredBytes() {
+func (x *Sandbox) ClearNextStateReason() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 19)
+	x.xxx_hidden_NextStateReason = StateReason_STATE_REASON_UNSPECIFIED
+}
+
+func (x *Sandbox) ClearStoredBytes() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 20)
 	x.xxx_hidden_StoredBytes = 0
 }
 
 func (x *Sandbox) ClearName() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 20)
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 21)
 	x.xxx_hidden_Name = nil
 }
 
@@ -3399,11 +3433,14 @@ type Sandbox_builder struct {
 	// STOPPED while its disk is fetched from object storage for a start: how far that is. Absent
 	// otherwise.
 	Restore *Restore
-	// What its lifecycle makes of it next if nothing happens before (IDLE AND WAKE), and when:
-	// PAUSED, STOPPED or DELETED. Absent while something keeps it awake, or when no timer of its
-	// lifecycle runs in its state. GetSandbox only.
-	NextState     *SandboxState
-	NextStateTime *timestamppb.Timestamp
+	// What its lifecycle makes of it next (IDLE AND WAKE), when, and why: PAUSED, STOPPED or
+	// DELETED (IDLE) if nothing happens before, or DELETED (LIFETIME) at the end of its
+	// delete_after_seconds, whatever happens before, when that comes first. Absent while something
+	// keeps it awake and it has no delete_after_seconds, or when nothing of its lifecycle runs in its
+	// state. GetSandbox only.
+	NextState       *SandboxState
+	NextStateTime   *timestamppb.Timestamp
+	NextStateReason *StateReason
 	// PAUSED or STOPPED: what it holds of its own, as its server measured it when it entered its
 	// state: PAUSED, its memory and its disk on its server; STOPPED, its disk, which object storage
 	// keeps and Meter.STORED_GIB counts (USAGE).
@@ -3419,43 +3456,43 @@ func (b0 Sandbox_builder) Build() *Sandbox {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.SandboxId != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 21)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 22)
 		x.xxx_hidden_SandboxId = b.SandboxId
 	}
 	if b.State != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 21)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 22)
 		x.xxx_hidden_State = *b.State
 	}
 	if b.StateReason != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 21)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 22)
 		x.xxx_hidden_StateReason = *b.StateReason
 	}
 	if b.StateMessage != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 21)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 22)
 		x.xxx_hidden_StateMessage = b.StateMessage
 	}
 	x.xxx_hidden_StateTime = b.StateTime
 	if b.Template != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 21)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 22)
 		x.xxx_hidden_Template = b.Template
 	}
 	x.xxx_hidden_Labels = &b.Labels
 	x.xxx_hidden_Settings = b.Settings
 	if b.Revision != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 8, 21)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 8, 22)
 		x.xxx_hidden_Revision = *b.Revision
 	}
 	if b.DiskGib != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 9, 21)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 9, 22)
 		x.xxx_hidden_DiskGib = *b.DiskGib
 	}
 	x.xxx_hidden_Desktop = b.Desktop
 	if b.SshCommand != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 11, 21)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 11, 22)
 		x.xxx_hidden_SshCommand = b.SshCommand
 	}
 	if b.PanelUrl != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 12, 21)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 12, 22)
 		x.xxx_hidden_PanelUrl = b.PanelUrl
 	}
 	x.xxx_hidden_CreateTime = b.CreateTime
@@ -3463,16 +3500,20 @@ func (b0 Sandbox_builder) Build() *Sandbox {
 	x.xxx_hidden_Connection = b.Connection
 	x.xxx_hidden_Restore = b.Restore
 	if b.NextState != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 17, 21)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 17, 22)
 		x.xxx_hidden_NextState = *b.NextState
 	}
 	x.xxx_hidden_NextStateTime = b.NextStateTime
+	if b.NextStateReason != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 19, 22)
+		x.xxx_hidden_NextStateReason = *b.NextStateReason
+	}
 	if b.StoredBytes != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 19, 21)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 20, 22)
 		x.xxx_hidden_StoredBytes = *b.StoredBytes
 	}
 	if b.Name != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 20, 21)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 21, 22)
 		x.xxx_hidden_Name = b.Name
 	}
 	return m0
@@ -5370,13 +5411,15 @@ func (b0 SandboxSettings_builder) Build() *SandboxSettings {
 	return m0
 }
 
-// When an idle sandbox pauses, stops and is deleted: three timers on one clock.
+// When an idle sandbox pauses, stops and is deleted: three timers on one clock, the time it has
+// been idle; and when it is deleted however busy it is, a lifetime counted from its create.
 type Lifecycle struct {
 	state                             protoimpl.MessageState `protogen:"opaque.v1"`
 	xxx_hidden_PauseAfterIdleSeconds  uint32                 `protobuf:"varint,5,opt,name=pause_after_idle_seconds,json=pauseAfterIdleSeconds"`
 	xxx_hidden_StopAfterIdleSeconds   uint32                 `protobuf:"varint,6,opt,name=stop_after_idle_seconds,json=stopAfterIdleSeconds"`
 	xxx_hidden_DeleteAfterIdleSeconds uint32                 `protobuf:"varint,2,opt,name=delete_after_idle_seconds,json=deleteAfterIdleSeconds"`
 	xxx_hidden_WakeWhenStopped        bool                   `protobuf:"varint,7,opt,name=wake_when_stopped,json=wakeWhenStopped"`
+	xxx_hidden_DeleteAfterSeconds     uint32                 `protobuf:"varint,8,opt,name=delete_after_seconds,json=deleteAfterSeconds"`
 	XXX_raceDetectHookData            protoimpl.RaceDetectHookData
 	XXX_presence                      [1]uint32
 	unknownFields                     protoimpl.UnknownFields
@@ -5436,24 +5479,36 @@ func (x *Lifecycle) GetWakeWhenStopped() bool {
 	return false
 }
 
+func (x *Lifecycle) GetDeleteAfterSeconds() uint32 {
+	if x != nil {
+		return x.xxx_hidden_DeleteAfterSeconds
+	}
+	return 0
+}
+
 func (x *Lifecycle) SetPauseAfterIdleSeconds(v uint32) {
 	x.xxx_hidden_PauseAfterIdleSeconds = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 4)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 5)
 }
 
 func (x *Lifecycle) SetStopAfterIdleSeconds(v uint32) {
 	x.xxx_hidden_StopAfterIdleSeconds = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 4)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 5)
 }
 
 func (x *Lifecycle) SetDeleteAfterIdleSeconds(v uint32) {
 	x.xxx_hidden_DeleteAfterIdleSeconds = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 4)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 5)
 }
 
 func (x *Lifecycle) SetWakeWhenStopped(v bool) {
 	x.xxx_hidden_WakeWhenStopped = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 4)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 5)
+}
+
+func (x *Lifecycle) SetDeleteAfterSeconds(v uint32) {
+	x.xxx_hidden_DeleteAfterSeconds = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 5)
 }
 
 func (x *Lifecycle) HasPauseAfterIdleSeconds() bool {
@@ -5484,6 +5539,13 @@ func (x *Lifecycle) HasWakeWhenStopped() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 3)
 }
 
+func (x *Lifecycle) HasDeleteAfterSeconds() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 4)
+}
+
 func (x *Lifecycle) ClearPauseAfterIdleSeconds() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
 	x.xxx_hidden_PauseAfterIdleSeconds = 0
@@ -5504,6 +5566,11 @@ func (x *Lifecycle) ClearWakeWhenStopped() {
 	x.xxx_hidden_WakeWhenStopped = false
 }
 
+func (x *Lifecycle) ClearDeleteAfterSeconds() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 4)
+	x.xxx_hidden_DeleteAfterSeconds = 0
+}
+
 type Lifecycle_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
@@ -5515,6 +5582,10 @@ type Lifecycle_builder struct {
 	DeleteAfterIdleSeconds *uint32
 	// True = a STOPPED sandbox wakes as a PAUSED one does, its vCPUs counted while STOPPED.
 	WakeWhenStopped *bool
+	// Any state becomes DELETED (LIFETIME) this many seconds after create_time, busy or idle. 0 =
+	// never. Absent = never in CreateSandbox, as it was in UpdateSandbox, which refuses one already
+	// past (INVALID_ARGUMENT). A template's counts from each sandbox's own create_time.
+	DeleteAfterSeconds *uint32
 }
 
 func (b0 Lifecycle_builder) Build() *Lifecycle {
@@ -5522,20 +5593,24 @@ func (b0 Lifecycle_builder) Build() *Lifecycle {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.PauseAfterIdleSeconds != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 4)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 5)
 		x.xxx_hidden_PauseAfterIdleSeconds = *b.PauseAfterIdleSeconds
 	}
 	if b.StopAfterIdleSeconds != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 4)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 5)
 		x.xxx_hidden_StopAfterIdleSeconds = *b.StopAfterIdleSeconds
 	}
 	if b.DeleteAfterIdleSeconds != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 4)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 5)
 		x.xxx_hidden_DeleteAfterIdleSeconds = *b.DeleteAfterIdleSeconds
 	}
 	if b.WakeWhenStopped != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 4)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 5)
 		x.xxx_hidden_WakeWhenStopped = *b.WakeWhenStopped
+	}
+	if b.DeleteAfterSeconds != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 5)
+		x.xxx_hidden_DeleteAfterSeconds = *b.DeleteAfterSeconds
 	}
 	return m0
 }
@@ -19871,7 +19946,7 @@ const file_v1_sandboxes_proto_rawDesc = "" +
 	"\tworkspace\x18d \x01(\tR\tworkspace\"G\n" +
 	"\x13DeleteSecretRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1c\n" +
-	"\tworkspace\x18d \x01(\tR\tworkspace\"\x9e\b\n" +
+	"\tworkspace\x18d \x01(\tR\tworkspace\"\xed\b\n" +
 	"\aSandbox\x12\x1d\n" +
 	"\n" +
 	"sandbox_id\x18\x01 \x01(\tR\tsandboxId\x128\n" +
@@ -19899,7 +19974,8 @@ const file_v1_sandboxes_proto_rawDesc = "" +
 	"\arestore\x18\x16 \x01(\v2\x1d.pethost.sandboxes.v1.RestoreR\arestore\x12A\n" +
 	"\n" +
 	"next_state\x18\x17 \x01(\x0e2\".pethost.sandboxes.v1.SandboxStateR\tnextState\x12B\n" +
-	"\x0fnext_state_time\x18\x18 \x01(\v2\x1a.google.protobuf.TimestampR\rnextStateTime\x12!\n" +
+	"\x0fnext_state_time\x18\x18 \x01(\v2\x1a.google.protobuf.TimestampR\rnextStateTime\x12M\n" +
+	"\x11next_state_reason\x18\x1b \x01(\x0e2!.pethost.sandboxes.v1.StateReasonR\x0fnextStateReason\x12!\n" +
 	"\fstored_bytes\x18\x19 \x01(\x03R\vstoredBytes\x12\x12\n" +
 	"\x04name\x18\x1a \x01(\tR\x04nameJ\x04\b\a\x10\bJ\x04\b\b\x10\tJ\x04\b\x12\x10\x13J\x04\b\x15\x10\x16R\vforked_from\"O\n" +
 	"\aRestore\x12#\n" +
@@ -19973,12 +20049,13 @@ const file_v1_sandboxes_proto_rawDesc = "" +
 	"\tlifecycle\x18\x02 \x01(\v2\x1f.pethost.sandboxes.v1.LifecycleR\tlifecycle\x124\n" +
 	"\x06egress\x18\x03 \x01(\v2\x1c.pethost.sandboxes.v1.EgressR\x06egress\x127\n" +
 	"\aingress\x18\x04 \x01(\v2\x1d.pethost.sandboxes.v1.IngressR\aingress\x12C\n" +
-	"\venvironment\x18\x05 \x01(\v2!.pethost.sandboxes.v1.EnvironmentR\venvironment\"\x80\x02\n" +
+	"\venvironment\x18\x05 \x01(\v2!.pethost.sandboxes.v1.EnvironmentR\venvironment\"\xb8\x02\n" +
 	"\tLifecycle\x12=\n" +
 	"\x18pause_after_idle_seconds\x18\x05 \x01(\rB\x04\x90\xb5\x18\x01R\x15pauseAfterIdleSeconds\x12;\n" +
 	"\x17stop_after_idle_seconds\x18\x06 \x01(\rB\x04\x90\xb5\x18\x01R\x14stopAfterIdleSeconds\x129\n" +
 	"\x19delete_after_idle_seconds\x18\x02 \x01(\rR\x16deleteAfterIdleSeconds\x12*\n" +
-	"\x11wake_when_stopped\x18\a \x01(\bR\x0fwakeWhenStoppedJ\x04\b\x01\x10\x02J\x04\b\x03\x10\x04J\x04\b\x04\x10\x05\"2\n" +
+	"\x11wake_when_stopped\x18\a \x01(\bR\x0fwakeWhenStopped\x126\n" +
+	"\x14delete_after_seconds\x18\b \x01(\rB\x04\x90\xb5\x18\x01R\x12deleteAfterSecondsJ\x04\b\x01\x10\x02J\x04\b\x03\x10\x04J\x04\b\x04\x10\x05\"2\n" +
 	"\x06Egress\x12\x14\n" +
 	"\x05allow\x18\x01 \x03(\tR\x05allow\x12\x12\n" +
 	"\x04deny\x18\x02 \x03(\tR\x04deny\"N\n" +
@@ -20479,7 +20556,7 @@ const file_v1_sandboxes_proto_rawDesc = "" +
 	"\x15SANDBOX_STATE_RUNNING\x10\x01\x12\x18\n" +
 	"\x14SANDBOX_STATE_PAUSED\x10\x02\x12\x19\n" +
 	"\x15SANDBOX_STATE_STOPPED\x10\x03\x12\x19\n" +
-	"\x15SANDBOX_STATE_DELETED\x10\x04*\xc8\x01\n" +
+	"\x15SANDBOX_STATE_DELETED\x10\x04*\xe3\x01\n" +
 	"\vStateReason\x12\x1c\n" +
 	"\x18STATE_REASON_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14STATE_REASON_REQUEST\x10\x01\x12\x15\n" +
@@ -20487,7 +20564,8 @@ const file_v1_sandboxes_proto_rawDesc = "" +
 	"\x11STATE_REASON_WAKE\x10\x03\x12\x16\n" +
 	"\x12STATE_REASON_CRASH\x10\x05\x12\x1c\n" +
 	"\x18STATE_REASON_MAINTENANCE\x10\x06\x12\x17\n" +
-	"\x13STATE_REASON_UNPAID\x10\a\"\x04\b\x04\x10\x04*_\n" +
+	"\x13STATE_REASON_UNPAID\x10\a\x12\x19\n" +
+	"\x15STATE_REASON_LIFETIME\x10\b\"\x04\b\x04\x10\x04*_\n" +
 	"\x04Size\x12\x14\n" +
 	"\x10SIZE_UNSPECIFIED\x10\x00\x12\x0e\n" +
 	"\n" +
@@ -20803,179 +20881,180 @@ var file_v1_sandboxes_proto_depIdxs = []int32{
 	29,  // 19: pethost.sandboxes.v1.Sandbox.restore:type_name -> pethost.sandboxes.v1.Restore
 	1,   // 20: pethost.sandboxes.v1.Sandbox.next_state:type_name -> pethost.sandboxes.v1.SandboxState
 	129, // 21: pethost.sandboxes.v1.Sandbox.next_state_time:type_name -> google.protobuf.Timestamp
-	42,  // 22: pethost.sandboxes.v1.CreateSandboxRequest.settings:type_name -> pethost.sandboxes.v1.SandboxSettings
-	49,  // 23: pethost.sandboxes.v1.CreateSandboxRequest.labels:type_name -> pethost.sandboxes.v1.Label
-	1,   // 24: pethost.sandboxes.v1.ListSandboxesRequest.states:type_name -> pethost.sandboxes.v1.SandboxState
-	49,  // 25: pethost.sandboxes.v1.ListSandboxesRequest.labels:type_name -> pethost.sandboxes.v1.Label
-	28,  // 26: pethost.sandboxes.v1.ListSandboxesResponse.sandboxes:type_name -> pethost.sandboxes.v1.Sandbox
-	42,  // 27: pethost.sandboxes.v1.UpdateSandboxRequest.settings:type_name -> pethost.sandboxes.v1.SandboxSettings
-	129, // 28: pethost.sandboxes.v1.Connection.expire_time:type_name -> google.protobuf.Timestamp
-	3,   // 29: pethost.sandboxes.v1.SandboxSettings.size:type_name -> pethost.sandboxes.v1.Size
-	43,  // 30: pethost.sandboxes.v1.SandboxSettings.lifecycle:type_name -> pethost.sandboxes.v1.Lifecycle
-	44,  // 31: pethost.sandboxes.v1.SandboxSettings.egress:type_name -> pethost.sandboxes.v1.Egress
-	45,  // 32: pethost.sandboxes.v1.SandboxSettings.ingress:type_name -> pethost.sandboxes.v1.Ingress
-	47,  // 33: pethost.sandboxes.v1.SandboxSettings.environment:type_name -> pethost.sandboxes.v1.Environment
-	46,  // 34: pethost.sandboxes.v1.Ingress.public_ports:type_name -> pethost.sandboxes.v1.PublicPort
-	48,  // 35: pethost.sandboxes.v1.Environment.variables:type_name -> pethost.sandboxes.v1.EnvVar
-	129, // 36: pethost.sandboxes.v1.GetSandboxMetricsRequest.since:type_name -> google.protobuf.Timestamp
-	129, // 37: pethost.sandboxes.v1.GetSandboxMetricsRequest.until:type_name -> google.protobuf.Timestamp
-	52,  // 38: pethost.sandboxes.v1.GetSandboxMetricsResponse.points:type_name -> pethost.sandboxes.v1.MetricsPoint
-	129, // 39: pethost.sandboxes.v1.MetricsPoint.time:type_name -> google.protobuf.Timestamp
-	4,   // 40: pethost.sandboxes.v1.ListSandboxEventsRequest.kinds:type_name -> pethost.sandboxes.v1.SandboxEventKind
-	56,  // 41: pethost.sandboxes.v1.ListSandboxEventsResponse.events:type_name -> pethost.sandboxes.v1.SandboxEvent
-	4,   // 42: pethost.sandboxes.v1.WatchSandboxEventsRequest.kinds:type_name -> pethost.sandboxes.v1.SandboxEventKind
-	129, // 43: pethost.sandboxes.v1.SandboxEvent.time:type_name -> google.protobuf.Timestamp
-	57,  // 44: pethost.sandboxes.v1.SandboxEvent.lifecycle:type_name -> pethost.sandboxes.v1.LifecycleEvent
-	58,  // 45: pethost.sandboxes.v1.SandboxEvent.command:type_name -> pethost.sandboxes.v1.CommandEvent
-	59,  // 46: pethost.sandboxes.v1.SandboxEvent.egress:type_name -> pethost.sandboxes.v1.EgressEvent
-	60,  // 47: pethost.sandboxes.v1.SandboxEvent.port:type_name -> pethost.sandboxes.v1.PortEvent
-	61,  // 48: pethost.sandboxes.v1.SandboxEvent.agent_turn:type_name -> pethost.sandboxes.v1.AgentTurnEvent
-	5,   // 49: pethost.sandboxes.v1.LifecycleEvent.change:type_name -> pethost.sandboxes.v1.LifecycleChange
-	2,   // 50: pethost.sandboxes.v1.LifecycleEvent.reason:type_name -> pethost.sandboxes.v1.StateReason
-	3,   // 51: pethost.sandboxes.v1.LifecycleEvent.size:type_name -> pethost.sandboxes.v1.Size
-	7,   // 52: pethost.sandboxes.v1.CommandEvent.state:type_name -> pethost.sandboxes.v1.CommandState
-	8,   // 53: pethost.sandboxes.v1.CommandEvent.started_by:type_name -> pethost.sandboxes.v1.StartedBy
-	14,  // 54: pethost.sandboxes.v1.AgentTurnEvent.agent:type_name -> pethost.sandboxes.v1.Agent
-	15,  // 55: pethost.sandboxes.v1.AgentTurnEvent.state:type_name -> pethost.sandboxes.v1.AgentTurnState
-	6,   // 56: pethost.sandboxes.v1.Template.state:type_name -> pethost.sandboxes.v1.TemplateState
-	42,  // 57: pethost.sandboxes.v1.Template.settings:type_name -> pethost.sandboxes.v1.SandboxSettings
-	129, // 58: pethost.sandboxes.v1.Template.create_time:type_name -> google.protobuf.Timestamp
-	3,   // 59: pethost.sandboxes.v1.Template.min_size:type_name -> pethost.sandboxes.v1.Size
-	62,  // 60: pethost.sandboxes.v1.ListTemplatesResponse.templates:type_name -> pethost.sandboxes.v1.Template
-	129, // 61: pethost.sandboxes.v1.ListUsageRequest.since:type_name -> google.protobuf.Timestamp
-	129, // 62: pethost.sandboxes.v1.ListUsageRequest.until:type_name -> google.protobuf.Timestamp
-	70,  // 63: pethost.sandboxes.v1.ListUsageResponse.rows:type_name -> pethost.sandboxes.v1.UsageRow
-	129, // 64: pethost.sandboxes.v1.UsageRow.day:type_name -> google.protobuf.Timestamp
-	0,   // 65: pethost.sandboxes.v1.UsageRow.meter:type_name -> pethost.sandboxes.v1.Meter
-	3,   // 66: pethost.sandboxes.v1.UsageRow.size:type_name -> pethost.sandboxes.v1.Size
-	7,   // 67: pethost.sandboxes.v1.Command.state:type_name -> pethost.sandboxes.v1.CommandState
-	8,   // 68: pethost.sandboxes.v1.Command.started_by:type_name -> pethost.sandboxes.v1.StartedBy
-	129, // 69: pethost.sandboxes.v1.Command.start_time:type_name -> google.protobuf.Timestamp
-	129, // 70: pethost.sandboxes.v1.Command.end_time:type_name -> google.protobuf.Timestamp
-	72,  // 71: pethost.sandboxes.v1.ListCommandsResponse.commands:type_name -> pethost.sandboxes.v1.Command
-	72,  // 72: pethost.sandboxes.v1.CommandOutput.ended:type_name -> pethost.sandboxes.v1.Command
-	83,  // 73: pethost.sandboxes.v1.ListFilesResponse.files:type_name -> pethost.sandboxes.v1.FileInfo
-	9,   // 74: pethost.sandboxes.v1.FileInfo.kind:type_name -> pethost.sandboxes.v1.FileKind
-	129, // 75: pethost.sandboxes.v1.FileInfo.modify_time:type_name -> google.protobuf.Timestamp
-	85,  // 76: pethost.sandboxes.v1.WriteFilesRequest.changes:type_name -> pethost.sandboxes.v1.FileChange
-	88,  // 77: pethost.sandboxes.v1.FileChange.edit:type_name -> pethost.sandboxes.v1.TextEdit
-	86,  // 78: pethost.sandboxes.v1.FileChange.delete:type_name -> pethost.sandboxes.v1.Delete
-	87,  // 79: pethost.sandboxes.v1.FileChange.make_directory:type_name -> pethost.sandboxes.v1.MakeDirectory
-	10,  // 80: pethost.sandboxes.v1.WriteFilesResponse.failure:type_name -> pethost.sandboxes.v1.FileFailure
-	11,  // 81: pethost.sandboxes.v1.FileEvent.kind:type_name -> pethost.sandboxes.v1.FileEventKind
-	96,  // 82: pethost.sandboxes.v1.ControlDesktopRequest.actions:type_name -> pethost.sandboxes.v1.DesktopAction
-	93,  // 83: pethost.sandboxes.v1.ControlDesktopRequest.screenshot_region:type_name -> pethost.sandboxes.v1.ScreenRegion
-	95,  // 84: pethost.sandboxes.v1.ControlDesktopResponse.screenshot:type_name -> pethost.sandboxes.v1.Screenshot
-	12,  // 85: pethost.sandboxes.v1.ControlDesktopResponse.failure:type_name -> pethost.sandboxes.v1.DesktopFailure
-	100, // 86: pethost.sandboxes.v1.DesktopAction.click:type_name -> pethost.sandboxes.v1.Click
-	99,  // 87: pethost.sandboxes.v1.DesktopAction.move_mouse:type_name -> pethost.sandboxes.v1.Point
-	101, // 88: pethost.sandboxes.v1.DesktopAction.drag:type_name -> pethost.sandboxes.v1.Drag
-	102, // 89: pethost.sandboxes.v1.DesktopAction.scroll:type_name -> pethost.sandboxes.v1.Scroll
-	97,  // 90: pethost.sandboxes.v1.DesktopAction.mouse_down:type_name -> pethost.sandboxes.v1.MouseButtonChange
-	97,  // 91: pethost.sandboxes.v1.DesktopAction.mouse_up:type_name -> pethost.sandboxes.v1.MouseButtonChange
-	98,  // 92: pethost.sandboxes.v1.DesktopAction.hold_keys:type_name -> pethost.sandboxes.v1.HoldKeys
-	13,  // 93: pethost.sandboxes.v1.MouseButtonChange.button:type_name -> pethost.sandboxes.v1.MouseButton
-	13,  // 94: pethost.sandboxes.v1.Click.button:type_name -> pethost.sandboxes.v1.MouseButton
-	99,  // 95: pethost.sandboxes.v1.Drag.path:type_name -> pethost.sandboxes.v1.Point
-	105, // 96: pethost.sandboxes.v1.CreateLinkRequest.terminal:type_name -> pethost.sandboxes.v1.TerminalLink
-	106, // 97: pethost.sandboxes.v1.CreateLinkRequest.desktop:type_name -> pethost.sandboxes.v1.DesktopLink
-	107, // 98: pethost.sandboxes.v1.CreateLinkRequest.browser:type_name -> pethost.sandboxes.v1.BrowserLink
-	129, // 99: pethost.sandboxes.v1.Link.expire_time:type_name -> google.protobuf.Timestamp
-	14,  // 100: pethost.sandboxes.v1.PromptAgentRequest.agent:type_name -> pethost.sandboxes.v1.Agent
-	14,  // 101: pethost.sandboxes.v1.AgentTurn.agent:type_name -> pethost.sandboxes.v1.Agent
-	15,  // 102: pethost.sandboxes.v1.AgentTurn.state:type_name -> pethost.sandboxes.v1.AgentTurnState
-	129, // 103: pethost.sandboxes.v1.AgentTurn.start_time:type_name -> google.protobuf.Timestamp
-	129, // 104: pethost.sandboxes.v1.AgentTurn.end_time:type_name -> google.protobuf.Timestamp
-	115, // 105: pethost.sandboxes.v1.ListConversationsResponse.conversations:type_name -> pethost.sandboxes.v1.Conversation
-	14,  // 106: pethost.sandboxes.v1.Conversation.agent:type_name -> pethost.sandboxes.v1.Agent
-	129, // 107: pethost.sandboxes.v1.Conversation.create_time:type_name -> google.protobuf.Timestamp
-	129, // 108: pethost.sandboxes.v1.AgentEvent.time:type_name -> google.protobuf.Timestamp
-	119, // 109: pethost.sandboxes.v1.AgentEvent.tool_call:type_name -> pethost.sandboxes.v1.ToolCall
-	120, // 110: pethost.sandboxes.v1.AgentEvent.tool_result:type_name -> pethost.sandboxes.v1.ToolResult
-	110, // 111: pethost.sandboxes.v1.AgentEvent.turn_end:type_name -> pethost.sandboxes.v1.AgentTurn
-	118, // 112: pethost.sandboxes.v1.AgentEvent.caught_up:type_name -> pethost.sandboxes.v1.CaughtUp
-	129, // 113: pethost.sandboxes.v1.LimitReached.retry_time:type_name -> google.protobuf.Timestamp
-	16,  // 114: pethost.sandboxes.v1.NoCapacity.bound:type_name -> pethost.sandboxes.v1.RoomBound
-	18,  // 115: pethost.sandboxes.v1.WorkspaceChoice.workspaces:type_name -> pethost.sandboxes.v1.Workspace
-	17,  // 116: pethost.sandboxes.v1.SandboxService.GetWorkspace:input_type -> pethost.sandboxes.v1.GetWorkspaceRequest
-	24,  // 117: pethost.sandboxes.v1.SandboxService.SetSshKeys:input_type -> pethost.sandboxes.v1.SetSshKeysRequest
-	26,  // 118: pethost.sandboxes.v1.SandboxService.SetSecret:input_type -> pethost.sandboxes.v1.SetSecretRequest
-	27,  // 119: pethost.sandboxes.v1.SandboxService.DeleteSecret:input_type -> pethost.sandboxes.v1.DeleteSecretRequest
-	31,  // 120: pethost.sandboxes.v1.SandboxService.CreateSandbox:input_type -> pethost.sandboxes.v1.CreateSandboxRequest
-	32,  // 121: pethost.sandboxes.v1.SandboxService.GetSandbox:input_type -> pethost.sandboxes.v1.GetSandboxRequest
-	33,  // 122: pethost.sandboxes.v1.SandboxService.ListSandboxes:input_type -> pethost.sandboxes.v1.ListSandboxesRequest
-	35,  // 123: pethost.sandboxes.v1.SandboxService.UpdateSandbox:input_type -> pethost.sandboxes.v1.UpdateSandboxRequest
-	36,  // 124: pethost.sandboxes.v1.SandboxService.PauseSandbox:input_type -> pethost.sandboxes.v1.PauseSandboxRequest
-	37,  // 125: pethost.sandboxes.v1.SandboxService.StopSandbox:input_type -> pethost.sandboxes.v1.StopSandboxRequest
-	38,  // 126: pethost.sandboxes.v1.SandboxService.ResumeSandbox:input_type -> pethost.sandboxes.v1.ResumeSandboxRequest
-	39,  // 127: pethost.sandboxes.v1.SandboxService.DeleteSandbox:input_type -> pethost.sandboxes.v1.DeleteSandboxRequest
-	40,  // 128: pethost.sandboxes.v1.SandboxService.ConnectSandbox:input_type -> pethost.sandboxes.v1.ConnectSandboxRequest
-	50,  // 129: pethost.sandboxes.v1.SandboxService.GetSandboxMetrics:input_type -> pethost.sandboxes.v1.GetSandboxMetricsRequest
-	53,  // 130: pethost.sandboxes.v1.SandboxService.ListSandboxEvents:input_type -> pethost.sandboxes.v1.ListSandboxEventsRequest
-	55,  // 131: pethost.sandboxes.v1.SandboxService.WatchSandboxEvents:input_type -> pethost.sandboxes.v1.WatchSandboxEventsRequest
-	63,  // 132: pethost.sandboxes.v1.SandboxService.CreateTemplate:input_type -> pethost.sandboxes.v1.CreateTemplateRequest
-	64,  // 133: pethost.sandboxes.v1.SandboxService.GetTemplate:input_type -> pethost.sandboxes.v1.GetTemplateRequest
-	65,  // 134: pethost.sandboxes.v1.SandboxService.ListTemplates:input_type -> pethost.sandboxes.v1.ListTemplatesRequest
-	67,  // 135: pethost.sandboxes.v1.SandboxService.DeleteTemplate:input_type -> pethost.sandboxes.v1.DeleteTemplateRequest
-	68,  // 136: pethost.sandboxes.v1.SandboxService.ListUsage:input_type -> pethost.sandboxes.v1.ListUsageRequest
-	71,  // 137: pethost.sandboxes.v1.SandboxRuntimeService.RunCommand:input_type -> pethost.sandboxes.v1.RunCommandRequest
-	73,  // 138: pethost.sandboxes.v1.SandboxRuntimeService.GetCommand:input_type -> pethost.sandboxes.v1.GetCommandRequest
-	74,  // 139: pethost.sandboxes.v1.SandboxRuntimeService.StopCommand:input_type -> pethost.sandboxes.v1.StopCommandRequest
-	75,  // 140: pethost.sandboxes.v1.SandboxRuntimeService.ListCommands:input_type -> pethost.sandboxes.v1.ListCommandsRequest
-	77,  // 141: pethost.sandboxes.v1.SandboxRuntimeService.WatchCommand:input_type -> pethost.sandboxes.v1.WatchCommandRequest
-	79,  // 142: pethost.sandboxes.v1.SandboxRuntimeService.ReadFile:input_type -> pethost.sandboxes.v1.ReadFileRequest
-	81,  // 143: pethost.sandboxes.v1.SandboxRuntimeService.ListFiles:input_type -> pethost.sandboxes.v1.ListFilesRequest
-	84,  // 144: pethost.sandboxes.v1.SandboxRuntimeService.WriteFiles:input_type -> pethost.sandboxes.v1.WriteFilesRequest
-	90,  // 145: pethost.sandboxes.v1.SandboxRuntimeService.WatchFiles:input_type -> pethost.sandboxes.v1.WatchFilesRequest
-	92,  // 146: pethost.sandboxes.v1.SandboxRuntimeService.ControlDesktop:input_type -> pethost.sandboxes.v1.ControlDesktopRequest
-	104, // 147: pethost.sandboxes.v1.SandboxRuntimeService.CreateLink:input_type -> pethost.sandboxes.v1.CreateLinkRequest
-	109, // 148: pethost.sandboxes.v1.SandboxRuntimeService.PromptAgent:input_type -> pethost.sandboxes.v1.PromptAgentRequest
-	111, // 149: pethost.sandboxes.v1.SandboxRuntimeService.GetAgentTurn:input_type -> pethost.sandboxes.v1.GetAgentTurnRequest
-	112, // 150: pethost.sandboxes.v1.SandboxRuntimeService.StopAgentTurn:input_type -> pethost.sandboxes.v1.StopAgentTurnRequest
-	113, // 151: pethost.sandboxes.v1.SandboxRuntimeService.ListConversations:input_type -> pethost.sandboxes.v1.ListConversationsRequest
-	116, // 152: pethost.sandboxes.v1.SandboxRuntimeService.WatchConversation:input_type -> pethost.sandboxes.v1.WatchConversationRequest
-	18,  // 153: pethost.sandboxes.v1.SandboxService.GetWorkspace:output_type -> pethost.sandboxes.v1.Workspace
-	18,  // 154: pethost.sandboxes.v1.SandboxService.SetSshKeys:output_type -> pethost.sandboxes.v1.Workspace
-	25,  // 155: pethost.sandboxes.v1.SandboxService.SetSecret:output_type -> pethost.sandboxes.v1.Secret
-	25,  // 156: pethost.sandboxes.v1.SandboxService.DeleteSecret:output_type -> pethost.sandboxes.v1.Secret
-	28,  // 157: pethost.sandboxes.v1.SandboxService.CreateSandbox:output_type -> pethost.sandboxes.v1.Sandbox
-	28,  // 158: pethost.sandboxes.v1.SandboxService.GetSandbox:output_type -> pethost.sandboxes.v1.Sandbox
-	34,  // 159: pethost.sandboxes.v1.SandboxService.ListSandboxes:output_type -> pethost.sandboxes.v1.ListSandboxesResponse
-	28,  // 160: pethost.sandboxes.v1.SandboxService.UpdateSandbox:output_type -> pethost.sandboxes.v1.Sandbox
-	28,  // 161: pethost.sandboxes.v1.SandboxService.PauseSandbox:output_type -> pethost.sandboxes.v1.Sandbox
-	28,  // 162: pethost.sandboxes.v1.SandboxService.StopSandbox:output_type -> pethost.sandboxes.v1.Sandbox
-	28,  // 163: pethost.sandboxes.v1.SandboxService.ResumeSandbox:output_type -> pethost.sandboxes.v1.Sandbox
-	28,  // 164: pethost.sandboxes.v1.SandboxService.DeleteSandbox:output_type -> pethost.sandboxes.v1.Sandbox
-	41,  // 165: pethost.sandboxes.v1.SandboxService.ConnectSandbox:output_type -> pethost.sandboxes.v1.Connection
-	51,  // 166: pethost.sandboxes.v1.SandboxService.GetSandboxMetrics:output_type -> pethost.sandboxes.v1.GetSandboxMetricsResponse
-	54,  // 167: pethost.sandboxes.v1.SandboxService.ListSandboxEvents:output_type -> pethost.sandboxes.v1.ListSandboxEventsResponse
-	56,  // 168: pethost.sandboxes.v1.SandboxService.WatchSandboxEvents:output_type -> pethost.sandboxes.v1.SandboxEvent
-	62,  // 169: pethost.sandboxes.v1.SandboxService.CreateTemplate:output_type -> pethost.sandboxes.v1.Template
-	62,  // 170: pethost.sandboxes.v1.SandboxService.GetTemplate:output_type -> pethost.sandboxes.v1.Template
-	66,  // 171: pethost.sandboxes.v1.SandboxService.ListTemplates:output_type -> pethost.sandboxes.v1.ListTemplatesResponse
-	62,  // 172: pethost.sandboxes.v1.SandboxService.DeleteTemplate:output_type -> pethost.sandboxes.v1.Template
-	69,  // 173: pethost.sandboxes.v1.SandboxService.ListUsage:output_type -> pethost.sandboxes.v1.ListUsageResponse
-	72,  // 174: pethost.sandboxes.v1.SandboxRuntimeService.RunCommand:output_type -> pethost.sandboxes.v1.Command
-	72,  // 175: pethost.sandboxes.v1.SandboxRuntimeService.GetCommand:output_type -> pethost.sandboxes.v1.Command
-	72,  // 176: pethost.sandboxes.v1.SandboxRuntimeService.StopCommand:output_type -> pethost.sandboxes.v1.Command
-	76,  // 177: pethost.sandboxes.v1.SandboxRuntimeService.ListCommands:output_type -> pethost.sandboxes.v1.ListCommandsResponse
-	78,  // 178: pethost.sandboxes.v1.SandboxRuntimeService.WatchCommand:output_type -> pethost.sandboxes.v1.CommandOutput
-	80,  // 179: pethost.sandboxes.v1.SandboxRuntimeService.ReadFile:output_type -> pethost.sandboxes.v1.File
-	82,  // 180: pethost.sandboxes.v1.SandboxRuntimeService.ListFiles:output_type -> pethost.sandboxes.v1.ListFilesResponse
-	89,  // 181: pethost.sandboxes.v1.SandboxRuntimeService.WriteFiles:output_type -> pethost.sandboxes.v1.WriteFilesResponse
-	91,  // 182: pethost.sandboxes.v1.SandboxRuntimeService.WatchFiles:output_type -> pethost.sandboxes.v1.FileEvent
-	94,  // 183: pethost.sandboxes.v1.SandboxRuntimeService.ControlDesktop:output_type -> pethost.sandboxes.v1.ControlDesktopResponse
-	108, // 184: pethost.sandboxes.v1.SandboxRuntimeService.CreateLink:output_type -> pethost.sandboxes.v1.Link
-	110, // 185: pethost.sandboxes.v1.SandboxRuntimeService.PromptAgent:output_type -> pethost.sandboxes.v1.AgentTurn
-	110, // 186: pethost.sandboxes.v1.SandboxRuntimeService.GetAgentTurn:output_type -> pethost.sandboxes.v1.AgentTurn
-	110, // 187: pethost.sandboxes.v1.SandboxRuntimeService.StopAgentTurn:output_type -> pethost.sandboxes.v1.AgentTurn
-	114, // 188: pethost.sandboxes.v1.SandboxRuntimeService.ListConversations:output_type -> pethost.sandboxes.v1.ListConversationsResponse
-	117, // 189: pethost.sandboxes.v1.SandboxRuntimeService.WatchConversation:output_type -> pethost.sandboxes.v1.AgentEvent
-	153, // [153:190] is the sub-list for method output_type
-	116, // [116:153] is the sub-list for method input_type
-	116, // [116:116] is the sub-list for extension type_name
-	116, // [116:116] is the sub-list for extension extendee
-	0,   // [0:116] is the sub-list for field type_name
+	2,   // 22: pethost.sandboxes.v1.Sandbox.next_state_reason:type_name -> pethost.sandboxes.v1.StateReason
+	42,  // 23: pethost.sandboxes.v1.CreateSandboxRequest.settings:type_name -> pethost.sandboxes.v1.SandboxSettings
+	49,  // 24: pethost.sandboxes.v1.CreateSandboxRequest.labels:type_name -> pethost.sandboxes.v1.Label
+	1,   // 25: pethost.sandboxes.v1.ListSandboxesRequest.states:type_name -> pethost.sandboxes.v1.SandboxState
+	49,  // 26: pethost.sandboxes.v1.ListSandboxesRequest.labels:type_name -> pethost.sandboxes.v1.Label
+	28,  // 27: pethost.sandboxes.v1.ListSandboxesResponse.sandboxes:type_name -> pethost.sandboxes.v1.Sandbox
+	42,  // 28: pethost.sandboxes.v1.UpdateSandboxRequest.settings:type_name -> pethost.sandboxes.v1.SandboxSettings
+	129, // 29: pethost.sandboxes.v1.Connection.expire_time:type_name -> google.protobuf.Timestamp
+	3,   // 30: pethost.sandboxes.v1.SandboxSettings.size:type_name -> pethost.sandboxes.v1.Size
+	43,  // 31: pethost.sandboxes.v1.SandboxSettings.lifecycle:type_name -> pethost.sandboxes.v1.Lifecycle
+	44,  // 32: pethost.sandboxes.v1.SandboxSettings.egress:type_name -> pethost.sandboxes.v1.Egress
+	45,  // 33: pethost.sandboxes.v1.SandboxSettings.ingress:type_name -> pethost.sandboxes.v1.Ingress
+	47,  // 34: pethost.sandboxes.v1.SandboxSettings.environment:type_name -> pethost.sandboxes.v1.Environment
+	46,  // 35: pethost.sandboxes.v1.Ingress.public_ports:type_name -> pethost.sandboxes.v1.PublicPort
+	48,  // 36: pethost.sandboxes.v1.Environment.variables:type_name -> pethost.sandboxes.v1.EnvVar
+	129, // 37: pethost.sandboxes.v1.GetSandboxMetricsRequest.since:type_name -> google.protobuf.Timestamp
+	129, // 38: pethost.sandboxes.v1.GetSandboxMetricsRequest.until:type_name -> google.protobuf.Timestamp
+	52,  // 39: pethost.sandboxes.v1.GetSandboxMetricsResponse.points:type_name -> pethost.sandboxes.v1.MetricsPoint
+	129, // 40: pethost.sandboxes.v1.MetricsPoint.time:type_name -> google.protobuf.Timestamp
+	4,   // 41: pethost.sandboxes.v1.ListSandboxEventsRequest.kinds:type_name -> pethost.sandboxes.v1.SandboxEventKind
+	56,  // 42: pethost.sandboxes.v1.ListSandboxEventsResponse.events:type_name -> pethost.sandboxes.v1.SandboxEvent
+	4,   // 43: pethost.sandboxes.v1.WatchSandboxEventsRequest.kinds:type_name -> pethost.sandboxes.v1.SandboxEventKind
+	129, // 44: pethost.sandboxes.v1.SandboxEvent.time:type_name -> google.protobuf.Timestamp
+	57,  // 45: pethost.sandboxes.v1.SandboxEvent.lifecycle:type_name -> pethost.sandboxes.v1.LifecycleEvent
+	58,  // 46: pethost.sandboxes.v1.SandboxEvent.command:type_name -> pethost.sandboxes.v1.CommandEvent
+	59,  // 47: pethost.sandboxes.v1.SandboxEvent.egress:type_name -> pethost.sandboxes.v1.EgressEvent
+	60,  // 48: pethost.sandboxes.v1.SandboxEvent.port:type_name -> pethost.sandboxes.v1.PortEvent
+	61,  // 49: pethost.sandboxes.v1.SandboxEvent.agent_turn:type_name -> pethost.sandboxes.v1.AgentTurnEvent
+	5,   // 50: pethost.sandboxes.v1.LifecycleEvent.change:type_name -> pethost.sandboxes.v1.LifecycleChange
+	2,   // 51: pethost.sandboxes.v1.LifecycleEvent.reason:type_name -> pethost.sandboxes.v1.StateReason
+	3,   // 52: pethost.sandboxes.v1.LifecycleEvent.size:type_name -> pethost.sandboxes.v1.Size
+	7,   // 53: pethost.sandboxes.v1.CommandEvent.state:type_name -> pethost.sandboxes.v1.CommandState
+	8,   // 54: pethost.sandboxes.v1.CommandEvent.started_by:type_name -> pethost.sandboxes.v1.StartedBy
+	14,  // 55: pethost.sandboxes.v1.AgentTurnEvent.agent:type_name -> pethost.sandboxes.v1.Agent
+	15,  // 56: pethost.sandboxes.v1.AgentTurnEvent.state:type_name -> pethost.sandboxes.v1.AgentTurnState
+	6,   // 57: pethost.sandboxes.v1.Template.state:type_name -> pethost.sandboxes.v1.TemplateState
+	42,  // 58: pethost.sandboxes.v1.Template.settings:type_name -> pethost.sandboxes.v1.SandboxSettings
+	129, // 59: pethost.sandboxes.v1.Template.create_time:type_name -> google.protobuf.Timestamp
+	3,   // 60: pethost.sandboxes.v1.Template.min_size:type_name -> pethost.sandboxes.v1.Size
+	62,  // 61: pethost.sandboxes.v1.ListTemplatesResponse.templates:type_name -> pethost.sandboxes.v1.Template
+	129, // 62: pethost.sandboxes.v1.ListUsageRequest.since:type_name -> google.protobuf.Timestamp
+	129, // 63: pethost.sandboxes.v1.ListUsageRequest.until:type_name -> google.protobuf.Timestamp
+	70,  // 64: pethost.sandboxes.v1.ListUsageResponse.rows:type_name -> pethost.sandboxes.v1.UsageRow
+	129, // 65: pethost.sandboxes.v1.UsageRow.day:type_name -> google.protobuf.Timestamp
+	0,   // 66: pethost.sandboxes.v1.UsageRow.meter:type_name -> pethost.sandboxes.v1.Meter
+	3,   // 67: pethost.sandboxes.v1.UsageRow.size:type_name -> pethost.sandboxes.v1.Size
+	7,   // 68: pethost.sandboxes.v1.Command.state:type_name -> pethost.sandboxes.v1.CommandState
+	8,   // 69: pethost.sandboxes.v1.Command.started_by:type_name -> pethost.sandboxes.v1.StartedBy
+	129, // 70: pethost.sandboxes.v1.Command.start_time:type_name -> google.protobuf.Timestamp
+	129, // 71: pethost.sandboxes.v1.Command.end_time:type_name -> google.protobuf.Timestamp
+	72,  // 72: pethost.sandboxes.v1.ListCommandsResponse.commands:type_name -> pethost.sandboxes.v1.Command
+	72,  // 73: pethost.sandboxes.v1.CommandOutput.ended:type_name -> pethost.sandboxes.v1.Command
+	83,  // 74: pethost.sandboxes.v1.ListFilesResponse.files:type_name -> pethost.sandboxes.v1.FileInfo
+	9,   // 75: pethost.sandboxes.v1.FileInfo.kind:type_name -> pethost.sandboxes.v1.FileKind
+	129, // 76: pethost.sandboxes.v1.FileInfo.modify_time:type_name -> google.protobuf.Timestamp
+	85,  // 77: pethost.sandboxes.v1.WriteFilesRequest.changes:type_name -> pethost.sandboxes.v1.FileChange
+	88,  // 78: pethost.sandboxes.v1.FileChange.edit:type_name -> pethost.sandboxes.v1.TextEdit
+	86,  // 79: pethost.sandboxes.v1.FileChange.delete:type_name -> pethost.sandboxes.v1.Delete
+	87,  // 80: pethost.sandboxes.v1.FileChange.make_directory:type_name -> pethost.sandboxes.v1.MakeDirectory
+	10,  // 81: pethost.sandboxes.v1.WriteFilesResponse.failure:type_name -> pethost.sandboxes.v1.FileFailure
+	11,  // 82: pethost.sandboxes.v1.FileEvent.kind:type_name -> pethost.sandboxes.v1.FileEventKind
+	96,  // 83: pethost.sandboxes.v1.ControlDesktopRequest.actions:type_name -> pethost.sandboxes.v1.DesktopAction
+	93,  // 84: pethost.sandboxes.v1.ControlDesktopRequest.screenshot_region:type_name -> pethost.sandboxes.v1.ScreenRegion
+	95,  // 85: pethost.sandboxes.v1.ControlDesktopResponse.screenshot:type_name -> pethost.sandboxes.v1.Screenshot
+	12,  // 86: pethost.sandboxes.v1.ControlDesktopResponse.failure:type_name -> pethost.sandboxes.v1.DesktopFailure
+	100, // 87: pethost.sandboxes.v1.DesktopAction.click:type_name -> pethost.sandboxes.v1.Click
+	99,  // 88: pethost.sandboxes.v1.DesktopAction.move_mouse:type_name -> pethost.sandboxes.v1.Point
+	101, // 89: pethost.sandboxes.v1.DesktopAction.drag:type_name -> pethost.sandboxes.v1.Drag
+	102, // 90: pethost.sandboxes.v1.DesktopAction.scroll:type_name -> pethost.sandboxes.v1.Scroll
+	97,  // 91: pethost.sandboxes.v1.DesktopAction.mouse_down:type_name -> pethost.sandboxes.v1.MouseButtonChange
+	97,  // 92: pethost.sandboxes.v1.DesktopAction.mouse_up:type_name -> pethost.sandboxes.v1.MouseButtonChange
+	98,  // 93: pethost.sandboxes.v1.DesktopAction.hold_keys:type_name -> pethost.sandboxes.v1.HoldKeys
+	13,  // 94: pethost.sandboxes.v1.MouseButtonChange.button:type_name -> pethost.sandboxes.v1.MouseButton
+	13,  // 95: pethost.sandboxes.v1.Click.button:type_name -> pethost.sandboxes.v1.MouseButton
+	99,  // 96: pethost.sandboxes.v1.Drag.path:type_name -> pethost.sandboxes.v1.Point
+	105, // 97: pethost.sandboxes.v1.CreateLinkRequest.terminal:type_name -> pethost.sandboxes.v1.TerminalLink
+	106, // 98: pethost.sandboxes.v1.CreateLinkRequest.desktop:type_name -> pethost.sandboxes.v1.DesktopLink
+	107, // 99: pethost.sandboxes.v1.CreateLinkRequest.browser:type_name -> pethost.sandboxes.v1.BrowserLink
+	129, // 100: pethost.sandboxes.v1.Link.expire_time:type_name -> google.protobuf.Timestamp
+	14,  // 101: pethost.sandboxes.v1.PromptAgentRequest.agent:type_name -> pethost.sandboxes.v1.Agent
+	14,  // 102: pethost.sandboxes.v1.AgentTurn.agent:type_name -> pethost.sandboxes.v1.Agent
+	15,  // 103: pethost.sandboxes.v1.AgentTurn.state:type_name -> pethost.sandboxes.v1.AgentTurnState
+	129, // 104: pethost.sandboxes.v1.AgentTurn.start_time:type_name -> google.protobuf.Timestamp
+	129, // 105: pethost.sandboxes.v1.AgentTurn.end_time:type_name -> google.protobuf.Timestamp
+	115, // 106: pethost.sandboxes.v1.ListConversationsResponse.conversations:type_name -> pethost.sandboxes.v1.Conversation
+	14,  // 107: pethost.sandboxes.v1.Conversation.agent:type_name -> pethost.sandboxes.v1.Agent
+	129, // 108: pethost.sandboxes.v1.Conversation.create_time:type_name -> google.protobuf.Timestamp
+	129, // 109: pethost.sandboxes.v1.AgentEvent.time:type_name -> google.protobuf.Timestamp
+	119, // 110: pethost.sandboxes.v1.AgentEvent.tool_call:type_name -> pethost.sandboxes.v1.ToolCall
+	120, // 111: pethost.sandboxes.v1.AgentEvent.tool_result:type_name -> pethost.sandboxes.v1.ToolResult
+	110, // 112: pethost.sandboxes.v1.AgentEvent.turn_end:type_name -> pethost.sandboxes.v1.AgentTurn
+	118, // 113: pethost.sandboxes.v1.AgentEvent.caught_up:type_name -> pethost.sandboxes.v1.CaughtUp
+	129, // 114: pethost.sandboxes.v1.LimitReached.retry_time:type_name -> google.protobuf.Timestamp
+	16,  // 115: pethost.sandboxes.v1.NoCapacity.bound:type_name -> pethost.sandboxes.v1.RoomBound
+	18,  // 116: pethost.sandboxes.v1.WorkspaceChoice.workspaces:type_name -> pethost.sandboxes.v1.Workspace
+	17,  // 117: pethost.sandboxes.v1.SandboxService.GetWorkspace:input_type -> pethost.sandboxes.v1.GetWorkspaceRequest
+	24,  // 118: pethost.sandboxes.v1.SandboxService.SetSshKeys:input_type -> pethost.sandboxes.v1.SetSshKeysRequest
+	26,  // 119: pethost.sandboxes.v1.SandboxService.SetSecret:input_type -> pethost.sandboxes.v1.SetSecretRequest
+	27,  // 120: pethost.sandboxes.v1.SandboxService.DeleteSecret:input_type -> pethost.sandboxes.v1.DeleteSecretRequest
+	31,  // 121: pethost.sandboxes.v1.SandboxService.CreateSandbox:input_type -> pethost.sandboxes.v1.CreateSandboxRequest
+	32,  // 122: pethost.sandboxes.v1.SandboxService.GetSandbox:input_type -> pethost.sandboxes.v1.GetSandboxRequest
+	33,  // 123: pethost.sandboxes.v1.SandboxService.ListSandboxes:input_type -> pethost.sandboxes.v1.ListSandboxesRequest
+	35,  // 124: pethost.sandboxes.v1.SandboxService.UpdateSandbox:input_type -> pethost.sandboxes.v1.UpdateSandboxRequest
+	36,  // 125: pethost.sandboxes.v1.SandboxService.PauseSandbox:input_type -> pethost.sandboxes.v1.PauseSandboxRequest
+	37,  // 126: pethost.sandboxes.v1.SandboxService.StopSandbox:input_type -> pethost.sandboxes.v1.StopSandboxRequest
+	38,  // 127: pethost.sandboxes.v1.SandboxService.ResumeSandbox:input_type -> pethost.sandboxes.v1.ResumeSandboxRequest
+	39,  // 128: pethost.sandboxes.v1.SandboxService.DeleteSandbox:input_type -> pethost.sandboxes.v1.DeleteSandboxRequest
+	40,  // 129: pethost.sandboxes.v1.SandboxService.ConnectSandbox:input_type -> pethost.sandboxes.v1.ConnectSandboxRequest
+	50,  // 130: pethost.sandboxes.v1.SandboxService.GetSandboxMetrics:input_type -> pethost.sandboxes.v1.GetSandboxMetricsRequest
+	53,  // 131: pethost.sandboxes.v1.SandboxService.ListSandboxEvents:input_type -> pethost.sandboxes.v1.ListSandboxEventsRequest
+	55,  // 132: pethost.sandboxes.v1.SandboxService.WatchSandboxEvents:input_type -> pethost.sandboxes.v1.WatchSandboxEventsRequest
+	63,  // 133: pethost.sandboxes.v1.SandboxService.CreateTemplate:input_type -> pethost.sandboxes.v1.CreateTemplateRequest
+	64,  // 134: pethost.sandboxes.v1.SandboxService.GetTemplate:input_type -> pethost.sandboxes.v1.GetTemplateRequest
+	65,  // 135: pethost.sandboxes.v1.SandboxService.ListTemplates:input_type -> pethost.sandboxes.v1.ListTemplatesRequest
+	67,  // 136: pethost.sandboxes.v1.SandboxService.DeleteTemplate:input_type -> pethost.sandboxes.v1.DeleteTemplateRequest
+	68,  // 137: pethost.sandboxes.v1.SandboxService.ListUsage:input_type -> pethost.sandboxes.v1.ListUsageRequest
+	71,  // 138: pethost.sandboxes.v1.SandboxRuntimeService.RunCommand:input_type -> pethost.sandboxes.v1.RunCommandRequest
+	73,  // 139: pethost.sandboxes.v1.SandboxRuntimeService.GetCommand:input_type -> pethost.sandboxes.v1.GetCommandRequest
+	74,  // 140: pethost.sandboxes.v1.SandboxRuntimeService.StopCommand:input_type -> pethost.sandboxes.v1.StopCommandRequest
+	75,  // 141: pethost.sandboxes.v1.SandboxRuntimeService.ListCommands:input_type -> pethost.sandboxes.v1.ListCommandsRequest
+	77,  // 142: pethost.sandboxes.v1.SandboxRuntimeService.WatchCommand:input_type -> pethost.sandboxes.v1.WatchCommandRequest
+	79,  // 143: pethost.sandboxes.v1.SandboxRuntimeService.ReadFile:input_type -> pethost.sandboxes.v1.ReadFileRequest
+	81,  // 144: pethost.sandboxes.v1.SandboxRuntimeService.ListFiles:input_type -> pethost.sandboxes.v1.ListFilesRequest
+	84,  // 145: pethost.sandboxes.v1.SandboxRuntimeService.WriteFiles:input_type -> pethost.sandboxes.v1.WriteFilesRequest
+	90,  // 146: pethost.sandboxes.v1.SandboxRuntimeService.WatchFiles:input_type -> pethost.sandboxes.v1.WatchFilesRequest
+	92,  // 147: pethost.sandboxes.v1.SandboxRuntimeService.ControlDesktop:input_type -> pethost.sandboxes.v1.ControlDesktopRequest
+	104, // 148: pethost.sandboxes.v1.SandboxRuntimeService.CreateLink:input_type -> pethost.sandboxes.v1.CreateLinkRequest
+	109, // 149: pethost.sandboxes.v1.SandboxRuntimeService.PromptAgent:input_type -> pethost.sandboxes.v1.PromptAgentRequest
+	111, // 150: pethost.sandboxes.v1.SandboxRuntimeService.GetAgentTurn:input_type -> pethost.sandboxes.v1.GetAgentTurnRequest
+	112, // 151: pethost.sandboxes.v1.SandboxRuntimeService.StopAgentTurn:input_type -> pethost.sandboxes.v1.StopAgentTurnRequest
+	113, // 152: pethost.sandboxes.v1.SandboxRuntimeService.ListConversations:input_type -> pethost.sandboxes.v1.ListConversationsRequest
+	116, // 153: pethost.sandboxes.v1.SandboxRuntimeService.WatchConversation:input_type -> pethost.sandboxes.v1.WatchConversationRequest
+	18,  // 154: pethost.sandboxes.v1.SandboxService.GetWorkspace:output_type -> pethost.sandboxes.v1.Workspace
+	18,  // 155: pethost.sandboxes.v1.SandboxService.SetSshKeys:output_type -> pethost.sandboxes.v1.Workspace
+	25,  // 156: pethost.sandboxes.v1.SandboxService.SetSecret:output_type -> pethost.sandboxes.v1.Secret
+	25,  // 157: pethost.sandboxes.v1.SandboxService.DeleteSecret:output_type -> pethost.sandboxes.v1.Secret
+	28,  // 158: pethost.sandboxes.v1.SandboxService.CreateSandbox:output_type -> pethost.sandboxes.v1.Sandbox
+	28,  // 159: pethost.sandboxes.v1.SandboxService.GetSandbox:output_type -> pethost.sandboxes.v1.Sandbox
+	34,  // 160: pethost.sandboxes.v1.SandboxService.ListSandboxes:output_type -> pethost.sandboxes.v1.ListSandboxesResponse
+	28,  // 161: pethost.sandboxes.v1.SandboxService.UpdateSandbox:output_type -> pethost.sandboxes.v1.Sandbox
+	28,  // 162: pethost.sandboxes.v1.SandboxService.PauseSandbox:output_type -> pethost.sandboxes.v1.Sandbox
+	28,  // 163: pethost.sandboxes.v1.SandboxService.StopSandbox:output_type -> pethost.sandboxes.v1.Sandbox
+	28,  // 164: pethost.sandboxes.v1.SandboxService.ResumeSandbox:output_type -> pethost.sandboxes.v1.Sandbox
+	28,  // 165: pethost.sandboxes.v1.SandboxService.DeleteSandbox:output_type -> pethost.sandboxes.v1.Sandbox
+	41,  // 166: pethost.sandboxes.v1.SandboxService.ConnectSandbox:output_type -> pethost.sandboxes.v1.Connection
+	51,  // 167: pethost.sandboxes.v1.SandboxService.GetSandboxMetrics:output_type -> pethost.sandboxes.v1.GetSandboxMetricsResponse
+	54,  // 168: pethost.sandboxes.v1.SandboxService.ListSandboxEvents:output_type -> pethost.sandboxes.v1.ListSandboxEventsResponse
+	56,  // 169: pethost.sandboxes.v1.SandboxService.WatchSandboxEvents:output_type -> pethost.sandboxes.v1.SandboxEvent
+	62,  // 170: pethost.sandboxes.v1.SandboxService.CreateTemplate:output_type -> pethost.sandboxes.v1.Template
+	62,  // 171: pethost.sandboxes.v1.SandboxService.GetTemplate:output_type -> pethost.sandboxes.v1.Template
+	66,  // 172: pethost.sandboxes.v1.SandboxService.ListTemplates:output_type -> pethost.sandboxes.v1.ListTemplatesResponse
+	62,  // 173: pethost.sandboxes.v1.SandboxService.DeleteTemplate:output_type -> pethost.sandboxes.v1.Template
+	69,  // 174: pethost.sandboxes.v1.SandboxService.ListUsage:output_type -> pethost.sandboxes.v1.ListUsageResponse
+	72,  // 175: pethost.sandboxes.v1.SandboxRuntimeService.RunCommand:output_type -> pethost.sandboxes.v1.Command
+	72,  // 176: pethost.sandboxes.v1.SandboxRuntimeService.GetCommand:output_type -> pethost.sandboxes.v1.Command
+	72,  // 177: pethost.sandboxes.v1.SandboxRuntimeService.StopCommand:output_type -> pethost.sandboxes.v1.Command
+	76,  // 178: pethost.sandboxes.v1.SandboxRuntimeService.ListCommands:output_type -> pethost.sandboxes.v1.ListCommandsResponse
+	78,  // 179: pethost.sandboxes.v1.SandboxRuntimeService.WatchCommand:output_type -> pethost.sandboxes.v1.CommandOutput
+	80,  // 180: pethost.sandboxes.v1.SandboxRuntimeService.ReadFile:output_type -> pethost.sandboxes.v1.File
+	82,  // 181: pethost.sandboxes.v1.SandboxRuntimeService.ListFiles:output_type -> pethost.sandboxes.v1.ListFilesResponse
+	89,  // 182: pethost.sandboxes.v1.SandboxRuntimeService.WriteFiles:output_type -> pethost.sandboxes.v1.WriteFilesResponse
+	91,  // 183: pethost.sandboxes.v1.SandboxRuntimeService.WatchFiles:output_type -> pethost.sandboxes.v1.FileEvent
+	94,  // 184: pethost.sandboxes.v1.SandboxRuntimeService.ControlDesktop:output_type -> pethost.sandboxes.v1.ControlDesktopResponse
+	108, // 185: pethost.sandboxes.v1.SandboxRuntimeService.CreateLink:output_type -> pethost.sandboxes.v1.Link
+	110, // 186: pethost.sandboxes.v1.SandboxRuntimeService.PromptAgent:output_type -> pethost.sandboxes.v1.AgentTurn
+	110, // 187: pethost.sandboxes.v1.SandboxRuntimeService.GetAgentTurn:output_type -> pethost.sandboxes.v1.AgentTurn
+	110, // 188: pethost.sandboxes.v1.SandboxRuntimeService.StopAgentTurn:output_type -> pethost.sandboxes.v1.AgentTurn
+	114, // 189: pethost.sandboxes.v1.SandboxRuntimeService.ListConversations:output_type -> pethost.sandboxes.v1.ListConversationsResponse
+	117, // 190: pethost.sandboxes.v1.SandboxRuntimeService.WatchConversation:output_type -> pethost.sandboxes.v1.AgentEvent
+	154, // [154:191] is the sub-list for method output_type
+	117, // [117:154] is the sub-list for method input_type
+	117, // [117:117] is the sub-list for extension type_name
+	117, // [117:117] is the sub-list for extension extendee
+	0,   // [0:117] is the sub-list for field type_name
 }
 
 func init() { file_v1_sandboxes_proto_init() }

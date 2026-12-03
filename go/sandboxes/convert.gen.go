@@ -234,6 +234,7 @@ func fromWireSandbox(w *sandboxesv1.Sandbox) Sandbox {
 		pointerFromWire(w.GetRestore(), fromWireRestore),
 		fromWireSandboxState(w.GetNextState()),
 		timeFromWire(w.GetNextStateTime()),
+		fromWireStateReason(w.GetNextStateReason()),
 		w.GetStoredBytes(),
 		w.GetName(),
 	}
@@ -241,27 +242,28 @@ func fromWireSandbox(w *sandboxesv1.Sandbox) Sandbox {
 
 func toWireSandbox(v Sandbox) *sandboxesv1.Sandbox {
 	b := sandboxesv1.Sandbox_builder{
-		SandboxId:     nonZero(v.SandboxID),
-		State:         nonZero(toWireSandboxState(v.State)),
-		StateReason:   nonZero(toWireStateReason(v.StateReason)),
-		StateMessage:  nonZero(v.StateMessage),
-		StateTime:     timeToWire(v.StateTime),
-		Template:      nonZero(v.Template),
-		Labels:        sliceToWire(v.Labels, toWireLabel),
-		Settings:      pointerToWire(v.Settings, toWireSandboxSettings),
-		Revision:      nonZero(v.Revision),
-		DiskGib:       nonZero(v.DiskGib),
-		Desktop:       pointerToWire(v.Desktop, toWireDesktop),
-		SshCommand:    nonZero(v.SSHCommand),
-		PanelUrl:      nonZero(v.PanelURL),
-		CreateTime:    timeToWire(v.CreateTime),
-		Usage:         pointerToWire(v.Usage, toWireUsage),
-		Connection:    pointerToWire(v.Connection, toWireConnection),
-		Restore:       pointerToWire(v.Restore, toWireRestore),
-		NextState:     nonZero(toWireSandboxState(v.NextState)),
-		NextStateTime: timeToWire(v.NextStateTime),
-		StoredBytes:   nonZero(v.StoredBytes),
-		Name:          nonZero(v.Name),
+		SandboxId:       nonZero(v.SandboxID),
+		State:           nonZero(toWireSandboxState(v.State)),
+		StateReason:     nonZero(toWireStateReason(v.StateReason)),
+		StateMessage:    nonZero(v.StateMessage),
+		StateTime:       timeToWire(v.StateTime),
+		Template:        nonZero(v.Template),
+		Labels:          sliceToWire(v.Labels, toWireLabel),
+		Settings:        pointerToWire(v.Settings, toWireSandboxSettings),
+		Revision:        nonZero(v.Revision),
+		DiskGib:         nonZero(v.DiskGib),
+		Desktop:         pointerToWire(v.Desktop, toWireDesktop),
+		SshCommand:      nonZero(v.SSHCommand),
+		PanelUrl:        nonZero(v.PanelURL),
+		CreateTime:      timeToWire(v.CreateTime),
+		Usage:           pointerToWire(v.Usage, toWireUsage),
+		Connection:      pointerToWire(v.Connection, toWireConnection),
+		Restore:         pointerToWire(v.Restore, toWireRestore),
+		NextState:       nonZero(toWireSandboxState(v.NextState)),
+		NextStateTime:   timeToWire(v.NextStateTime),
+		NextStateReason: nonZero(toWireStateReason(v.NextStateReason)),
+		StoredBytes:     nonZero(v.StoredBytes),
+		Name:            nonZero(v.Name),
 	}
 	return b.Build()
 }
@@ -511,6 +513,7 @@ func fromWireLifecycle(w *sandboxesv1.Lifecycle) Lifecycle {
 		optional(w.HasStopAfterIdleSeconds(), w.GetStopAfterIdleSeconds()),
 		w.GetDeleteAfterIdleSeconds(),
 		w.GetWakeWhenStopped(),
+		optional(w.HasDeleteAfterSeconds(), w.GetDeleteAfterSeconds()),
 		unknownOf(w),
 	}
 }
@@ -521,6 +524,7 @@ func toWireLifecycle(v Lifecycle) *sandboxesv1.Lifecycle {
 		StopAfterIdleSeconds:   v.StopAfterIdleSeconds,
 		DeleteAfterIdleSeconds: nonZero(v.DeleteAfterIdleSeconds),
 		WakeWhenStopped:        nonZero(v.WakeWhenStopped),
+		DeleteAfterSeconds:     v.DeleteAfterSeconds,
 	}
 	return withUnknown(b.Build(), v.unknown)
 }
@@ -2490,6 +2494,7 @@ func _() {
 	_ = same[StateReasonCrash-StateReason(sandboxesv1.StateReason_STATE_REASON_CRASH)]
 	_ = same[StateReasonMaintenance-StateReason(sandboxesv1.StateReason_STATE_REASON_MAINTENANCE)]
 	_ = same[StateReasonUnpaid-StateReason(sandboxesv1.StateReason_STATE_REASON_UNPAID)]
+	_ = same[StateReasonLifetime-StateReason(sandboxesv1.StateReason_STATE_REASON_LIFETIME)]
 	_ = same[SizeUnspecified-Size(sandboxesv1.Size_SIZE_UNSPECIFIED)]
 	_ = same[SizeSmall-Size(sandboxesv1.Size_SIZE_SMALL)]
 	_ = same[SizeDefault-Size(sandboxesv1.Size_SIZE_DEFAULT)]

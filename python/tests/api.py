@@ -156,6 +156,7 @@ SURFACES = (
             "UpdateSandboxRequest.name",
             "Lifecycle.pause_after_idle_seconds",
             "Lifecycle.stop_after_idle_seconds",
+            "Lifecycle.delete_after_seconds",
             "CommandEvent.exit_code",
             "RunCommandRequest.wait_seconds",
             "Command.exit_code",

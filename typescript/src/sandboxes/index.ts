@@ -71,6 +71,8 @@ export const SandboxState = {
  * - `UNPAID`: Nothing pays for its workspace's usage (Billing.suspended): STOPPED, from RUNNING or
  *   PAUSED. Once something pays, {@link Sandboxes.resumeSandbox | resumeSandbox} starts it, as any
  *   STOPPED sandbox; a call wakes it only when its lifecycle says wakeWhenStopped.
+ * - `LIFETIME`: DELETED: its lifecycle's deleteAfterSeconds since its createTime were over,
+ *   whether it was busy or idle.
  *
  * In a response, a value this version of the SDK does not know is its number.
  */
@@ -107,6 +109,11 @@ export const StateReason = {
    * sandbox; a call wakes it only when its lifecycle says wakeWhenStopped.
    */
   UNPAID: "UNPAID",
+  /**
+   * DELETED: its lifecycle's deleteAfterSeconds since its createTime were over, whether it was busy
+   * or idle.
+   */
+  LIFETIME: "LIFETIME",
 } as const;
 
 /**
@@ -658,8 +665,10 @@ export const DeleteSecretRequest: JsonCodec<DeleteSecretRequest, DeleteSecretReq
  * idle pauseAfterIdleSeconds, a RUNNING sandbox pauses; idle stopAfterIdleSeconds, a RUNNING or
  * PAUSED one stops, and one whose stop comes no later than its pause stops without pausing; idle
  * deleteAfterIdleSeconds, one in any state is deleted, for a sandbox that should cost no storage
- * once done. Idle a minute or more, a RUNNING one may pause sooner, whatever its lifecycle, when
- * its server's memory runs short (IDLE, "paused early: its server's memory ran short").
+ * once done. Off that clock, deleteAfterSeconds after its createTime, one in any state is deleted
+ * whatever happens in it (LIFETIME), for a sandbox that must not outlive its job however busy it
+ * is. Idle a minute or more, a RUNNING one may pause sooner, whatever its lifecycle, when its
+ * server's memory runs short (IDLE, "paused early: its server's memory ran short").
  *
  * Any call of SandboxRuntimeService, SSH login or request to a port first resumes a PAUSED
  * sandbox, on its server. A STOPPED one wakes so only when its lifecycle says wakeWhenStopped,
@@ -743,12 +752,15 @@ export interface Sandbox {
    */
   restore?: Restore;
   /**
-   * What its lifecycle makes of it next if nothing happens before (IDLE AND WAKE), and when: PAUSED,
-   * STOPPED or DELETED. Absent while something keeps it awake, or when no timer of its lifecycle
-   * runs in its state. {@link Sandboxes.getSandbox | getSandbox} only.
+   * What its lifecycle makes of it next (IDLE AND WAKE), when, and why: PAUSED, STOPPED or DELETED
+   * (IDLE) if nothing happens before, or DELETED (LIFETIME) at the end of its deleteAfterSeconds,
+   * whatever happens before, when that comes first. Absent while something keeps it awake and it has
+   * no deleteAfterSeconds, or when nothing of its lifecycle runs in its state.
+   * {@link Sandboxes.getSandbox | getSandbox} only.
    */
   nextState?: SandboxState | number;
   nextStateTime?: Date;
+  nextStateReason?: StateReason | number;
   /**
    * PAUSED or STOPPED: what it holds of its own, as its server measured it when it entered its
    * state: PAUSED, its memory and its disk on its server; STOPPED, its disk, which object storage
@@ -1044,7 +1056,10 @@ export const SandboxSettings: JsonCodec<SandboxSettingsInput, SandboxSettings> =
   fromJson: (json) => convert.fromSandboxSettings(readJson(wire.SandboxSettingsSchema, json)),
 };
 
-/** When an idle sandbox pauses, stops and is deleted: three timers on one clock. */
+/**
+ * When an idle sandbox pauses, stops and is deleted: three timers on one clock, the time it has
+ * been idle; and when it is deleted however busy it is, a lifetime counted from its create.
+ */
 export interface Lifecycle {
   /** RUNNING becomes PAUSED (IDLE). Absent = 300; 0 = never. */
   pauseAfterIdleSeconds?: number;
@@ -1054,9 +1069,19 @@ export interface Lifecycle {
   deleteAfterIdleSeconds: number;
   /** True = a STOPPED sandbox wakes as a PAUSED one does, its vCPUs counted while STOPPED. */
   wakeWhenStopped: boolean;
+  /**
+   * Any state becomes DELETED (LIFETIME) this many seconds after createTime, busy or idle. 0 =
+   * never. Absent = never in {@link Sandboxes.createSandbox | createSandbox}, as it was in
+   * {@link Sandboxes.updateSandbox | updateSandbox}, which refuses one already past
+   * (INVALID_ARGUMENT). A template's counts from each sandbox's own createTime.
+   */
+  deleteAfterSeconds?: number;
 }
 
-/** When an idle sandbox pauses, stops and is deleted: three timers on one clock. */
+/**
+ * When an idle sandbox pauses, stops and is deleted: three timers on one clock, the time it has
+ * been idle; and when it is deleted however busy it is, a lifetime counted from its create.
+ */
 export interface LifecycleInput {
   /** RUNNING becomes PAUSED (IDLE). Absent = 300; 0 = never. */
   pauseAfterIdleSeconds?: number | undefined;
@@ -1066,6 +1091,13 @@ export interface LifecycleInput {
   deleteAfterIdleSeconds?: number | undefined;
   /** True = a STOPPED sandbox wakes as a PAUSED one does, its vCPUs counted while STOPPED. */
   wakeWhenStopped?: boolean | undefined;
+  /**
+   * Any state becomes DELETED (LIFETIME) this many seconds after createTime, busy or idle. 0 =
+   * never. Absent = never in {@link Sandboxes.createSandbox | createSandbox}, as it was in
+   * {@link Sandboxes.updateSandbox | updateSandbox}, which refuses one already past
+   * (INVALID_ARGUMENT). A template's counts from each sandbox's own createTime.
+   */
+  deleteAfterSeconds?: number | undefined;
 }
 
 /**
@@ -3267,8 +3299,9 @@ export interface CallOptions {
  *
  * Idle: no runtime call, SSH session, request to a port, agent turn or keepAwake command.
  * Lifecycle pauses an idle sandbox after 300 s, stops it after 1800 s and never deletes it, each
- * timer off with 0. Any runtime call, SSH login or request to a port resumes a PAUSED sandbox; a
- * STOPPED one only with wakeWhenStopped, else `FAILED_PRECONDITION` + Stopped:
+ * timer off with 0; deleteAfterSeconds deletes it that long after its create, busy or idle. Any
+ * runtime call, SSH login or request to a port resumes a PAUSED sandbox; a STOPPED one only with
+ * wakeWhenStopped, else `FAILED_PRECONDITION` + Stopped:
  * {@link Sandboxes.resumeSandbox | resumeSandbox} starts it.
  *
  * ## Ports and tokens
@@ -3287,7 +3320,8 @@ export interface CallOptions {
  *
  * RUNNING counts its size's seconds, each run rounded up to a second, 10 s at least; PAUSED its
  * paused price; STOPPED the GiB it stores. Delete a one-off sandbox when done
- * ({@link Sandboxes.deleteSandbox | deleteSandbox}, or deleteAfterIdleSeconds).
+ * ({@link Sandboxes.deleteSandbox | deleteSandbox}, deleteAfterIdleSeconds, or deleteAfterSeconds
+ * for one that must not outlive its job).
  *
  * ## Conventions
  *
@@ -3319,7 +3353,7 @@ export class Sandboxes {
     this.#workspace = options.workspace;
     const identify: connect.Interceptor = (next) => (request) => {
       request.header.set("Authorization", `Bearer ${options.token}`);
-      request.header.set("User-Agent", "pethost-typescript/0.10.3");
+      request.header.set("User-Agent", "pethost-typescript/0.11.0");
       return next(request);
     };
     const transport = connectWeb.createConnectTransport({
@@ -3331,7 +3365,7 @@ export class Sandboxes {
     this.#sandboxService = connect.createClient(wire.SandboxService, transport);
 
     const named: connect.Interceptor = (next) => (request) => {
-      request.header.set("User-Agent", "pethost-typescript/0.10.3");
+      request.header.set("User-Agent", "pethost-typescript/0.11.0");
       return next(request);
     };
     this.#transportTo = (baseUrl) =>

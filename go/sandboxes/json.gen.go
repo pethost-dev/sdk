@@ -1248,8 +1248,8 @@ func (v *SandboxState) UnmarshalJSON(data []byte) error {
 }
 
 // MarshalJSON writes the value as the API's JSON has it: its whole name there,
-// "STATE_REASON_UNPAID" for [StateReasonUnpaid], or its number when the package has no name
-// for it.
+// "STATE_REASON_LIFETIME" for [StateReasonLifetime], or its number when the package has no
+// name for it.
 func (v StateReason) MarshalJSON() ([]byte, error) { return marshalEnumJSON(toWireStateReason(v)) }
 
 // UnmarshalJSON reads the value from its name in the API's JSON, or from its number.

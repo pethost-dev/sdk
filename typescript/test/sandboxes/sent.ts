@@ -165,6 +165,9 @@ import type * as p from "pethost/sandboxes";
   m.sends("Lifecycle.delete_after_idle_seconds: zero is not sent", { deleteAfterIdleSeconds: 0 }, {});
   m.sends("Lifecycle.wake_when_stopped", { wakeWhenStopped: true }, { wakeWhenStopped: true });
   m.sends("Lifecycle.wake_when_stopped: zero is not sent", { wakeWhenStopped: false }, {});
+  m.sends("Lifecycle.delete_after_seconds", { deleteAfterSeconds: 1008 }, { deleteAfterSeconds: 1008 });
+  m.sends("Lifecycle.delete_after_seconds: zero", { deleteAfterSeconds: 0 }, { deleteAfterSeconds: 0 });
+  m.sends("Lifecycle.delete_after_seconds: undefined", { deleteAfterSeconds: undefined }, {});
 }
 
 {

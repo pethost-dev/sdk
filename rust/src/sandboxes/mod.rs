@@ -60,7 +60,7 @@
 //!
 //! ## Idle and wake
 //!
-//! Idle: no runtime call, SSH session, request to a port, agent turn or `keep_awake` command. Lifecycle pauses an idle sandbox after 300 s, stops it after 1800 s and never deletes it, each timer off with 0. Any runtime call, SSH login or request to a port resumes a PAUSED sandbox; a STOPPED one only with `wake_when_stopped`, else `FAILED_PRECONDITION` + Stopped: [`Client::resume_sandbox`](crate::sandboxes::Client::resume_sandbox) starts it.
+//! Idle: no runtime call, SSH session, request to a port, agent turn or `keep_awake` command. Lifecycle pauses an idle sandbox after 300 s, stops it after 1800 s and never deletes it, each timer off with 0; `delete_after_seconds` deletes it that long after its create, busy or idle. Any runtime call, SSH login or request to a port resumes a PAUSED sandbox; a STOPPED one only with `wake_when_stopped`, else `FAILED_PRECONDITION` + Stopped: [`Client::resume_sandbox`](crate::sandboxes::Client::resume_sandbox) starts it.
 //!
 //! ## Ports and tokens
 //!
@@ -72,7 +72,7 @@
 //!
 //! ## Usage
 //!
-//! RUNNING counts its size's seconds, each run rounded up to a second, 10 s at least; PAUSED its paused price; STOPPED the GiB it stores. Delete a one-off sandbox when done ([`Client::delete_sandbox`](crate::sandboxes::Client::delete_sandbox), or `delete_after_idle_seconds`).
+//! RUNNING counts its size's seconds, each run rounded up to a second, 10 s at least; PAUSED its paused price; STOPPED the GiB it stores. Delete a one-off sandbox when done ([`Client::delete_sandbox`](crate::sandboxes::Client::delete_sandbox), `delete_after_idle_seconds`, or `delete_after_seconds` for one that must not outlive its job).
 //!
 //! ## Conventions
 //!
