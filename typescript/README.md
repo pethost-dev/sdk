@@ -183,6 +183,19 @@ A call that fails rejects with a `PethostError`:
   - `error.workspaceChoice`: Detail of an error that needs `workspace`: FAILED_PRECONDITION when the call named none and the caller has several, INVALID_ARGUMENT when it named none of theirs. Name one of these, by what the person asked for: a project that exists is in those of holdingProject; for something new, ask the person, showing each one's size and what is free.
   - `error.workspaceNotGranted`: Detail of a PERMISSION_DENIED error: the account has the workspace `workspace` named (or the connection is pinned to), but the person has not let this token reach it; or the call named none and the token reaches none of the account's workspaces.
   - `error.projectMoved`: Detail of a FAILED_PRECONDITION error: the project moved to another workspace (moveProject). Call there, naming it as `workspace`; ids of operations and snapshots from before stay behind.
+
+## Connections
+
+On Node, a client calls over HTTP/2, and every client of the process shares its connections: one to
+each of Pethost's servers, however many calls are open at once, its address looked up without
+waiting on Node's thread pool. A connection with no call open does not keep the process running.
+Node's own `fetch` makes the call instead for a server that answers only HTTP/1.1, for a body
+larger than 256 KiB or given as a stream, which it sends on a connection of its own, and for every
+call while `globalThis.fetch` is replaced, an environment variable names a proxy, or a dispatcher
+of undici's other than its plain `Agent` is the global one. In a browser, a worker, Deno and Bun, a
+client calls the runtime's own `fetch`. Everywhere, a `fetch` given in the client's options is the
+one it calls.
+
 ## Pethost Agent Sandboxes
 
 [Pethost Agent Sandboxes](https://pethost.dev/sandboxes/) are Firecracker microVMs for AI agents,

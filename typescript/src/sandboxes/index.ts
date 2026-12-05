@@ -8,6 +8,9 @@ import * as connect from "@connectrpc/connect";
 import * as connectWeb from "@connectrpc/connect-web";
 import * as convert from "./convert.ts";
 import * as wire from "../wire/v1/sandboxes_pb.ts";
+// The fetch a client calls when its options give none: on Node the package's own, over HTTP/2;
+// in every other runtime none, so the runtime's own (package.json's and jsr.json's `imports`).
+import * as network from "#transport";
 
 /**
  * What usage counts (USAGE). Templates are not billed: Limits.templateGib bounds them.
@@ -3232,7 +3235,14 @@ export interface SandboxesOptions {
   token: string;
   /** Where the API is. Default: "https://console.pethost.dev". */
   baseUrl?: string | undefined;
-  /** The `fetch` to call with. Default: the runtime's own. */
+  /**
+   * The `fetch` to call with. Default: the runtime's own; on Node, the package's own over HTTP/2,
+   * which every client of the process shares: one connection to each server for all the calls at
+   * once, which holds the process up only while a call is open. It calls Node's own fetch for a
+   * server that answers only HTTP/1.1, and for every call while `globalThis.fetch` is not Node's
+   * own, an environment variable names a proxy, or a dispatcher of undici's other than its plain
+   * Agent is the global one.
+   */
   fetch?: typeof globalThis.fetch | undefined;
   /**
    * The workspace of every call whose request names none: its id or name. A request's own workspace
@@ -3351,21 +3361,22 @@ export class Sandboxes {
   /** A client that calls the API as the account whose token it is given. Nothing is sent yet. */
   constructor(options: SandboxesOptions) {
     this.#workspace = options.workspace;
+    const fetch = options.fetch ?? network.fetch;
     const identify: connect.Interceptor = (next) => (request) => {
       request.header.set("Authorization", `Bearer ${options.token}`);
-      request.header.set("User-Agent", "pethost-typescript/0.11.0");
+      request.header.set("User-Agent", "pethost-typescript/0.11.1");
       return next(request);
     };
     const transport = connectWeb.createConnectTransport({
       baseUrl: options.baseUrl ?? "https://console.pethost.dev",
       useBinaryFormat: true,
       interceptors: [identify],
-      ...(options.fetch ? { fetch: options.fetch } : {}),
+      ...(fetch ? { fetch } : {}),
     });
     this.#sandboxService = connect.createClient(wire.SandboxService, transport);
 
     const named: connect.Interceptor = (next) => (request) => {
-      request.header.set("User-Agent", "pethost-typescript/0.11.0");
+      request.header.set("User-Agent", "pethost-typescript/0.11.1");
       return next(request);
     };
     this.#transportTo = (baseUrl) =>
@@ -3373,7 +3384,7 @@ export class Sandboxes {
         baseUrl,
         useBinaryFormat: true,
         interceptors: [named],
-        ...(options.fetch ? { fetch: options.fetch } : {}),
+        ...(fetch ? { fetch } : {}),
       });
   }
 

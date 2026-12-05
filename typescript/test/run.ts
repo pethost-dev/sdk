@@ -17,6 +17,7 @@ import "./sandboxes/streams.ts";
 import "./sandboxes/codecs.ts";
 import "./sandboxes/connections.ts";
 import "./sandboxes/example.ts";
+import "./transport.ts";
 
 check("the published types name nothing of the wire layer", async () => {
   for (const module of ["index.d.ts", "sandboxes/index.d.ts"]) {
