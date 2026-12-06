@@ -26,10 +26,10 @@ const maxTries = 2;
 
 /**
  * The largest body sent over the process's sessions, in bytes: a larger one goes by Node's fetch,
- * on a connection of its own, as does a body given as a stream. A sandbox's server takes 1 MiB on
- * a stream and 2 MiB on a connection before it lets a client send more, so an upload of many MiB
- * over the session every call shares would go at 2 MiB a round trip, and hold the calls beside it
- * back. A call's message is far smaller than this.
+ * on a connection of its own, as does a body given as a stream. A server lets a client send only
+ * its flow-control window before it acknowledges what came, so a body of many MiB over the session
+ * every call shares would go at a window a round trip, and hold the calls beside it back. A call's
+ * message is far smaller than this.
  */
 const sessionBodyBytes = 256 << 10;
 

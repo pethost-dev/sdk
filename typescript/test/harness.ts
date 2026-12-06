@@ -113,16 +113,13 @@ export function newer<S extends DescMessage>(schema: S): MessageShape<S> {
 /** The token every check's client holds. */
 export const token = "pth_check";
 
-/** What a check's client is made with, beside its token and the fake's fetch. */
-export type FakeOptions = Omit<PethostOptions, "token" | "fetch">;
-
 /**
  * A client whose calls go to `respond` and nowhere else; by default it answers an empty
  * response. A `Response` is what something that is not the API answers: it is passed on as it is.
  */
 export function fake(
-  respond: (call: Call) => Answer | Response = () => ({ responses: [new Uint8Array()] }),
-  options: FakeOptions = {},
+  respond: () => Answer | Response = () => ({ responses: [new Uint8Array()] }),
+  options: Omit<PethostOptions, "token" | "fetch"> = {},
 ): {
   api: Pethost;
   calls: Call[];
@@ -135,16 +132,15 @@ export function fake(
     const headers = new Headers(init?.headers);
     const stream = headers.get("Content-Type") === streamType;
     const sent = new Uint8Array(init?.body as Uint8Array);
-    const call: Call = {
+    calls.push({
       url: input instanceof Request ? input.url : String(input),
       method: init?.method,
       headers,
       body: stream ? sent.slice(5) : sent,
       signal,
-    };
-    calls.push(call);
+    });
 
-    const answered = respond(call);
+    const answered = respond();
     if (answered instanceof Response) return answered;
     return stream ? streamed(answered, signal) : unary(answered);
   };
@@ -178,16 +174,11 @@ export function detailsOf(error: PethostError): string[] {
  * makes the call and takes the message out again. A check gives the message as the server
  * sends it and as the SDK must then show it: exactly, key for key.
  */
-export function reading<S extends DescMessage, L, R>(
-  schema: S,
-  wrap: (leaf: L) => Init<S>,
-  read: (api: Pethost) => Promise<R>,
-  options: FakeOptions = {},
-) {
+export function reading<S extends DescMessage, L, R>(schema: S, wrap: (leaf: L) => Init<S>, read: (api: Pethost) => Promise<R>) {
   return {
     reads(name: string, leaf: L, expected: NoInfer<R>): void {
       check(name, async () => {
-        const { api } = fake(() => answer(schema, wrap(leaf)), options);
+        const { api } = fake(() => answer(schema, wrap(leaf)));
         assert.deepStrictEqual(await read(api), expected);
       });
     },
@@ -222,7 +213,7 @@ export function sending<S extends DescMessage, L, P>(
   schema: S,
   wrap: (leaf: L) => Init<S>,
   send: (api: Pethost, given: P) => Promise<unknown>,
-  options: FakeOptions = {},
+  options: Omit<PethostOptions, "token" | "fetch"> = {},
 ) {
   return {
     sends(name: string, given: P, leaf: L): void {

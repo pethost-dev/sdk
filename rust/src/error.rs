@@ -147,7 +147,7 @@ impl ErrorCode {
         }
     }
 
-    pub(crate) fn from_wire(code: connectrpc::ErrorCode) -> Self {
+    fn from_wire(code: connectrpc::ErrorCode) -> Self {
         use connectrpc::ErrorCode as Wire;
 
         match code {

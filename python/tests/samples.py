@@ -1,8 +1,7 @@
-"""Samples of the API's messages, for any version of it and any of its surfaces: one walk over a
-message's descriptor in the wire layer builds the wire message and, beside it, what the package
-must make of it (the arguments of the public class, or of the method). A check sends one side
-through the package and expects the other. A descriptor's file says which surface it is of, and
-so which package has its class.
+"""Samples of the API's messages, for any version of it: one walk over a message's descriptor in
+the wire layer builds the wire message and, beside it, what the package must make of it (the
+arguments of the public class, or of the method). A check sends one side through the package
+and expects the other.
 
 The walk knows the package's rules and none of its code. A public class is named as its message
 and takes its fields by their names; an absent field is None where the proto says absence means
@@ -22,8 +21,9 @@ from typing import Any
 from protobuf import DescEnum, DescField, DescMessage, DescOneof, Message, Oneof, ScalarType
 from protobuf.wkt.google.protobuf.timestamp_pb import Timestamp
 
-from .api import SURFACES
-from .facts import Facts
+import pethost
+
+from .api import OPTIONAL, wire
 
 # A field no version of the API has, as the wire carries it: number 2**29 - 1, the largest.
 UNKNOWN_FIELD = b"\xf8\xff\xff\xff\x0f\x01"
@@ -99,13 +99,8 @@ def is_time(kind: object) -> bool:
     return isinstance(kind, DescMessage) and kind.type_name == Timestamp.desc().type_name
 
 
-def facts_of(desc: DescMessage | DescEnum) -> Facts:
-    """The surface whose file has the type."""
-    return next(facts for facts in SURFACES if facts.wire.desc().name == desc.file.name)
-
-
 def marked(field: DescField) -> bool:
-    return f"{field.parent.name}.{field.name}" in facts_of(field.parent).optional
+    return f"{field.parent.name}.{field.name}" in OPTIONAL
 
 
 def attribute(name: str) -> str:
@@ -114,27 +109,21 @@ def attribute(name: str) -> str:
 
 
 def public_class(desc: DescMessage | DescEnum) -> Any:
-    return getattr(facts_of(desc).public, desc.name)
+    return getattr(pethost, desc.name)
 
 
 def wire_class(desc: DescMessage | DescEnum) -> Any:
-    return getattr(facts_of(desc).wire, desc.name)
-
-
-def reaches(desc: DescMessage) -> frozenset[str]:
-    """The names of the messages a message holds at any depth, its own among them: all of its
-    file, where a name is one message's."""
-    return _reaches(desc.type_name)
+    return getattr(wire, desc.name)
 
 
 @functools.cache
-def _reaches(type_name: str) -> frozenset[str]:
-    desc = next(d for facts in SURFACES for d in facts.wire.desc().messages if d.type_name == type_name)
-    found = {desc.name}
-    for field in desc.fields:
+def reaches(name: str) -> frozenset[str]:
+    """The names of the messages a message holds at any depth, its own among them."""
+    found = {name}
+    for field in getattr(wire, name).desc().fields:
         kind = kind_of(field)
         if isinstance(kind, DescMessage) and not is_time(kind):
-            found |= _reaches(kind.type_name)
+            found |= reaches(kind.name)
     return frozenset(found)
 
 
@@ -188,7 +177,7 @@ def chosen_member(oneof: DescOneof, plan: Plan, here: bool) -> DescField | None:
     if plan.only is not None:
         for field in oneof.fields:
             kind = kind_of(field)
-            if isinstance(kind, DescMessage) and not is_time(kind) and plan.only[0] in reaches(kind):
+            if isinstance(kind, DescMessage) and not is_time(kind) and plan.only[0] in reaches(kind.name):
                 return field
     if plan.member is None:
         return None

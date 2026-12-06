@@ -1,10 +1,10 @@
 /// <reference types="node" />
 // The HTTP/2 sessions of the package's fetch on Node (transport/node.ts): one pool for the whole
 // process, whichever client calls, so that a hundred clients made at once share one connection to
-// the API and one to each sandbox's server, where Node's own fetch opened a connection, a lookup
-// and a handshake for each call. An origin, `https://host[:port]`, has as few sessions as its
-// streams need: a new one only when every session is full by the server's settings, and one
-// connection at a time for all the calls that wait on it.
+// each server, where Node's own fetch opened a connection, a lookup and a handshake for each call.
+// An origin, `https://host[:port]`, has as few sessions as its streams need: a new one only when
+// every session is full by the server's settings, and one connection at a time for all the calls
+// that wait on it.
 //
 // A server that does not answer HTTP/2 when its handshake offers it is remembered, and its calls
 // go to the runtime's own fetch (fetch.ts). A session with no stream open holds nothing of the

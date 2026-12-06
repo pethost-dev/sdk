@@ -1,7 +1,7 @@
 // What the checks of the package's fetch on Node stand on (src/transport/): servers on this host
-// that stand in for the API and a sandbox's server, over HTTPS with HTTP/2, with HTTP/2 and
-// HTTP/1.1 as a client's handshake picks, with HTTP/1.1 alone, and over plain HTTP, each counting
-// the connections and the requests it got.
+// that stand in for the API, over HTTPS with HTTP/2, with HTTP/2 and HTTP/1.1 as a client's
+// handshake picks, with HTTP/1.1 alone, and over plain HTTP, each counting the connections and the
+// requests it got.
 // Their certificate is trusted in this process alone, as a server's own is everywhere. And the
 // fetch that calls them, with a pool of its own.
 import assert from "node:assert/strict";
