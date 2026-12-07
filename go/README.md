@@ -9,7 +9,7 @@ definition, and their doc comments are the API's documentation.
 ## Install
 
 ```sh
-go get github.com/pethost-dev/sdk/go@v0.12.0
+go get github.com/pethost-dev/sdk/go@v0.12.1
 ```
 
 It needs Go 1.26 or later. The package is `pethost`, which its path does not say, so an
@@ -297,7 +297,8 @@ agent or from a web panel: both show the same projects, logs and requests.
 **Pricing.** Starter is €9.99 a month for 2 vCPU, 3 GB of memory and 30 GB of SSD. Grow is
 €17.99 for 4 vCPU, 6 GB and 60 GB. Scale is €59.99 for 8 vCPU, 30 GB and 200 GB. Prices are without
 VAT. Whatever the plan, you can try anything: as many projects, containers and databases as
-fit, nothing metered, and nothing billed on top. There is no free tier.
+fit, nothing metered, and nothing billed on top. There is no free tier, but Starter's first 48
+hours are free.
 [See the plans](https://pethost.dev/#pricing).
 
 **Who it is for.** Solo developers and early startups who host several projects, bots or small
@@ -336,7 +337,9 @@ No. The web panel does the same, and shows the same projects, logs and requests.
 **Can I use my own domain?**
 Yes. One DNS record, and the certificate comes by itself.
 
-**Is there a free tier?**
-No: plans start at €9.99 a month, and nothing sleeps. Cancel any time:
+**Is there a free tier or a free trial?**
+There is no free tier, but the Starter plan's first 48 hours are free. The checkout takes your
+card, and the first month is charged once they are over, unless you cancel before. Plans start
+at €9.99 a month, and nothing sleeps. Cancel any time:
 [refunds and cancellation](https://pethost.dev/refunds/) has the rules.
 

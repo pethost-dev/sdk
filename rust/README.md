@@ -85,33 +85,33 @@ PETHOST_TOKEN=pth_... cargo run
 
 ## The calls
 
-Each is a method of [`Client`](https://docs.rs/pethost/0.12.0/pethost/struct.Client.html):
+Each is a method of [`Client`](https://docs.rs/pethost/0.12.1/pethost/struct.Client.html):
 it takes the request's struct and returns the response's, or an `Error`; a stream returns its
 responses one by one, as "Streams" below shows.
 
 | Method | What it does | Effect |
 |---|---|---|
-| [`list_workspaces`](https://docs.rs/pethost/0.12.0/pethost/struct.Client.html#method.list_workspaces) | List workspaces | read-only |
-| [`get_machine`](https://docs.rs/pethost/0.12.0/pethost/struct.Client.html#method.get_machine) | Get the machine | read-only |
-| [`run_machine_action`](https://docs.rs/pethost/0.12.0/pethost/struct.Client.html#method.run_machine_action) | Run a machine action | destructive |
-| [`get_project`](https://docs.rs/pethost/0.12.0/pethost/struct.Client.html#method.get_project) | Get a project | read-only |
-| [`create_project`](https://docs.rs/pethost/0.12.0/pethost/struct.Client.html#method.create_project) | Create a project |  |
-| [`deploy_project`](https://docs.rs/pethost/0.12.0/pethost/struct.Client.html#method.deploy_project) | Deploy a project | destructive |
-| [`move_project`](https://docs.rs/pethost/0.12.0/pethost/struct.Client.html#method.move_project) | Move a project to another workspace | destructive |
-| [`list_commits`](https://docs.rs/pethost/0.12.0/pethost/struct.Client.html#method.list_commits) | List a project's commits | read-only |
-| [`run_project_action`](https://docs.rs/pethost/0.12.0/pethost/struct.Client.html#method.run_project_action) | Run a project action | destructive |
-| [`set_project_alerts`](https://docs.rs/pethost/0.12.0/pethost/struct.Client.html#method.set_project_alerts) | Set a project's alerts | destructive |
-| [`get_operation`](https://docs.rs/pethost/0.12.0/pethost/struct.Client.html#method.get_operation) | Get an operation | read-only |
-| [`query_http_traffic`](https://docs.rs/pethost/0.12.0/pethost/struct.Client.html#method.query_http_traffic) | Query HTTP traffic | read-only |
-| [`query_container_logs`](https://docs.rs/pethost/0.12.0/pethost/struct.Client.html#method.query_container_logs) | Query container logs | read-only |
-| [`create_database`](https://docs.rs/pethost/0.12.0/pethost/struct.Client.html#method.create_database) | Create a database |  |
-| [`link_database`](https://docs.rs/pethost/0.12.0/pethost/struct.Client.html#method.link_database) | Link projects to a database | destructive |
-| [`run_service_command`](https://docs.rs/pethost/0.12.0/pethost/struct.Client.html#method.run_service_command) | Run a command in a service | destructive |
-| [`read_path`](https://docs.rs/pethost/0.12.0/pethost/struct.Client.html#method.read_path) | Read a file or directory | read-only |
-| [`create_transfer`](https://docs.rs/pethost/0.12.0/pethost/struct.Client.html#method.create_transfer) | Upload or download a file | destructive |
-| [`watch_operation`](https://docs.rs/pethost/0.12.0/pethost/struct.Client.html#method.watch_operation) | Watch an operation | stream |
-| [`tail_container_logs`](https://docs.rs/pethost/0.12.0/pethost/struct.Client.html#method.tail_container_logs) | Follow container logs | stream |
-| [`tail_http_traffic`](https://docs.rs/pethost/0.12.0/pethost/struct.Client.html#method.tail_http_traffic) | Follow HTTP traffic | stream |
+| [`list_workspaces`](https://docs.rs/pethost/0.12.1/pethost/struct.Client.html#method.list_workspaces) | List workspaces | read-only |
+| [`get_machine`](https://docs.rs/pethost/0.12.1/pethost/struct.Client.html#method.get_machine) | Get the machine | read-only |
+| [`run_machine_action`](https://docs.rs/pethost/0.12.1/pethost/struct.Client.html#method.run_machine_action) | Run a machine action | destructive |
+| [`get_project`](https://docs.rs/pethost/0.12.1/pethost/struct.Client.html#method.get_project) | Get a project | read-only |
+| [`create_project`](https://docs.rs/pethost/0.12.1/pethost/struct.Client.html#method.create_project) | Create a project |  |
+| [`deploy_project`](https://docs.rs/pethost/0.12.1/pethost/struct.Client.html#method.deploy_project) | Deploy a project | destructive |
+| [`move_project`](https://docs.rs/pethost/0.12.1/pethost/struct.Client.html#method.move_project) | Move a project to another workspace | destructive |
+| [`list_commits`](https://docs.rs/pethost/0.12.1/pethost/struct.Client.html#method.list_commits) | List a project's commits | read-only |
+| [`run_project_action`](https://docs.rs/pethost/0.12.1/pethost/struct.Client.html#method.run_project_action) | Run a project action | destructive |
+| [`set_project_alerts`](https://docs.rs/pethost/0.12.1/pethost/struct.Client.html#method.set_project_alerts) | Set a project's alerts | destructive |
+| [`get_operation`](https://docs.rs/pethost/0.12.1/pethost/struct.Client.html#method.get_operation) | Get an operation | read-only |
+| [`query_http_traffic`](https://docs.rs/pethost/0.12.1/pethost/struct.Client.html#method.query_http_traffic) | Query HTTP traffic | read-only |
+| [`query_container_logs`](https://docs.rs/pethost/0.12.1/pethost/struct.Client.html#method.query_container_logs) | Query container logs | read-only |
+| [`create_database`](https://docs.rs/pethost/0.12.1/pethost/struct.Client.html#method.create_database) | Create a database |  |
+| [`link_database`](https://docs.rs/pethost/0.12.1/pethost/struct.Client.html#method.link_database) | Link projects to a database | destructive |
+| [`run_service_command`](https://docs.rs/pethost/0.12.1/pethost/struct.Client.html#method.run_service_command) | Run a command in a service | destructive |
+| [`read_path`](https://docs.rs/pethost/0.12.1/pethost/struct.Client.html#method.read_path) | Read a file or directory | read-only |
+| [`create_transfer`](https://docs.rs/pethost/0.12.1/pethost/struct.Client.html#method.create_transfer) | Upload or download a file | destructive |
+| [`watch_operation`](https://docs.rs/pethost/0.12.1/pethost/struct.Client.html#method.watch_operation) | Watch an operation | stream |
+| [`tail_container_logs`](https://docs.rs/pethost/0.12.1/pethost/struct.Client.html#method.tail_container_logs) | Follow container logs | stream |
+| [`tail_http_traffic`](https://docs.rs/pethost/0.12.1/pethost/struct.Client.html#method.tail_http_traffic) | Follow HTTP traffic | stream |
 
 Read-only = it changes nothing. Destructive = it may delete or overwrite something. Stream =
 it returns its responses one by one.
@@ -119,7 +119,7 @@ it returns its responses one by one.
 ## Streams
 
 A stream's method returns a
-[`ResponseStream`](https://docs.rs/pethost/0.12.0/pethost/struct.ResponseStream.html) at
+[`ResponseStream`](https://docs.rs/pethost/0.12.1/pethost/struct.ResponseStream.html) at
 once: its `next` is each response as the API sends it, for as long as the program reads. This
 program prints a project's newest log lines, then follows them. The same program is
 `examples/logs.rs`.
@@ -229,7 +229,7 @@ with the cause as the error's `source()`.
 
 ## Links
 
-- [The crate's documentation](https://docs.rs/pethost/0.12.0): every call and message, with the API's own comments.
+- [The crate's documentation](https://docs.rs/pethost/0.12.1): every call and message, with the API's own comments.
 - [The API's reference](https://pethost.dev/docs/api/): the same API for any language.
 - [The panel](https://console.pethost.dev): where a token is made.
 
@@ -259,7 +259,8 @@ agent or from a web panel: both show the same projects, logs and requests.
 **Pricing.** Starter is €9.99 a month for 2 vCPU, 3 GB of memory and 30 GB of SSD. Grow is
 €17.99 for 4 vCPU, 6 GB and 60 GB. Scale is €59.99 for 8 vCPU, 30 GB and 200 GB. Prices are without
 VAT. Whatever the plan, you can try anything: as many projects, containers and databases as
-fit, nothing metered, and nothing billed on top. There is no free tier.
+fit, nothing metered, and nothing billed on top. There is no free tier, but Starter's first 48
+hours are free.
 [See the plans](https://pethost.dev/#pricing).
 
 **Who it is for.** Solo developers and early startups who host several projects, bots or small
@@ -298,7 +299,9 @@ No. The web panel does the same, and shows the same projects, logs and requests.
 **Can I use my own domain?**
 Yes. One DNS record, and the certificate comes by itself.
 
-**Is there a free tier?**
-No: plans start at €9.99 a month, and nothing sleeps. Cancel any time:
+**Is there a free tier or a free trial?**
+There is no free tier, but the Starter plan's first 48 hours are free. The checkout takes your
+card, and the first month is charged once they are over, unless you cancel before. Plans start
+at €9.99 a month, and nothing sleeps. Cancel any time:
 [refunds and cancellation](https://pethost.dev/refunds/) has the rules.
 
