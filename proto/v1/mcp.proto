@@ -4,9 +4,9 @@ edition = "2024";
 // it and writes the tool list agents see (v1/panel.mcp.json): the tool is named after the RPC
 // (people are shown the option's title), its description is the comment above the RPC, its input
 // schema the request message with each field's comment, and the server's instructions the comment
-// at the top of the RPC's file. Each tool also names its RPC's service, whose handler a call runs,
-// and its title at the top level, where MCP's clients look first. A tool call runs the RPC's own
-// handler, so the web panel and an agent can never disagree.
+// at the top of the RPC's file. Each tool also has its title at the top level, where MCP's clients
+// look first. A tool call runs the RPC's own handler, so the web panel and an agent can never
+// disagree.
 package pethost.panel.v1;
 
 import "google/protobuf/descriptor.proto";

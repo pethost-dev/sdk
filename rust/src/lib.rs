@@ -78,10 +78,10 @@
 //!
 //! # The API
 //!
-//! [Pethost](https://pethost.dev) is managed hosting for Docker Compose projects on a machine
-//! of your own. A program does with this crate what the web panel and an agent do: it reads
-//! the machine and its projects, deploys, reads logs and HTTP traffic, runs commands in
-//! containers and moves files.
+//! [Pethost](https://pethost.dev) is managed hosting for Docker Compose projects at one flat
+//! price, as many as fit in your plan. A program does with this crate what the web panel and an
+//! agent do: it reads the machine and its projects, deploys, reads logs and HTTP traffic, runs
+//! commands in containers and moves files.
 //!
 //! The API's own documentation follows; the comments of the methods and the types are its
 //! words.
