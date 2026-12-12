@@ -18,7 +18,7 @@ import type { Opened } from "./sessions.ts";
 /** A call as fetch.ts makes it. */
 export interface Sent {
   url: URL;
-  /** In capitals for the methods fetch writes so. */
+  /** As the call gives it: POST, from the package's Connect transports. */
   method: string;
   headers: Headers;
   /** Its body: bytes, which may be sent again. */

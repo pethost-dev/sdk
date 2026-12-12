@@ -7,7 +7,8 @@
 // it is when the call is made, so nothing a program set up for its fetch is passed over:
 //
 //   - a URL that is not https, a `Request`, and a server that does not answer HTTP/2;
-//   - a body given as a stream, or larger than `sessionBodyBytes`;
+//   - a body other than bytes (a string, a form, a Blob, a stream: the package's Connect transports
+//     send bytes), or bytes larger than `sessionBodyBytes`;
 //   - every call while `globalThis.fetch` is not Node's own, as when a check or an instrumentation
 //     replaced it, while an environment variable names a proxy, and while a dispatcher other than
 //     undici's plain Agent is the global one (a proxy's, a mock's), which Node's fetch would call
@@ -26,7 +27,7 @@ const maxTries = 2;
 
 /**
  * The largest body sent over the process's sessions, in bytes: a larger one goes by Node's fetch,
- * on a connection of its own, as does a body given as a stream. A server lets a client send only
+ * on a connection of its own, as does a body other than bytes. A server lets a client send only
  * its flow-control window before it acknowledges what came, so a body of many MiB over the session
  * every call shares would go at a window a round trip, and hold the calls beside it back. A call's
  * message is far smaller than this.
@@ -39,9 +40,6 @@ const redirects = new Set([301, 302, 303, 307, 308]);
 /** The headers HTTP/2 forbids in a request (RFC 9113, 8.2.2), beside `te` but for "trailers". */
 const connectionSpecific = new Set(["connection", "keep-alive", "proxy-connection", "transfer-encoding", "upgrade", "host"]);
 
-/** The methods fetch writes in capitals whatever their case. */
-const normalized = new Set(["DELETE", "GET", "HEAD", "OPTIONS", "POST", "PUT"]);
-
 /** Where undici, and Node's fetch through it, keeps the global dispatcher. */
 const dispatcherKey = Symbol.for("undici.globalDispatcher.1");
 
@@ -53,14 +51,18 @@ export function createFetch(sessions: Sessions): typeof globalThis.fetch {
 
   return async function fetchOverHttp2(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
     const url = input instanceof Request || deferred() ? undefined : new URL(input);
-    const body = init?.body;
-    if (url?.protocol !== "https:" || body instanceof ReadableStream || (body instanceof Blob && body.size > sessionBodyBytes)) {
-      return globalThis.fetch(input, init);
-    }
+    const body = init?.body ?? undefined;
+    if (url?.protocol !== "https:" || !fitsSession(body)) return globalThis.fetch(input, init);
     init?.signal?.throwIfAborted();
 
-    const sent = await sentOf(url, init);
-    if (sent.body !== undefined && sent.body.byteLength > sessionBodyBytes) return globalThis.fetch(input, init);
+    const sent: Sent = {
+      url,
+      method: init?.method ?? "GET",
+      headers: new Headers(init?.headers),
+      body,
+      signal: init?.signal ?? undefined,
+      redirect: init?.redirect ?? "follow",
+    };
     for (let tries = 1; ; tries++) {
       const answered = await call(sessions, sent);
       if (answered === undefined) return globalThis.fetch(input, init);
@@ -104,32 +106,12 @@ function deferral(): () => boolean {
   };
 }
 
-/** The call as fetch reads its arguments, its body as bytes. */
-async function sentOf(url: URL, init: RequestInit | undefined): Promise<Sent> {
-  const given = init?.method ?? "GET";
-  const method = normalized.has(given.toUpperCase()) ? given.toUpperCase() : given;
-  const headers = new Headers(init?.headers);
-  const body = await bodyOf(init?.body, headers);
-  if (body !== undefined && (method === "GET" || method === "HEAD")) {
-    throw new TypeError("Request with GET/HEAD method cannot have body.");
-  }
-  return { url, method, headers, body, signal: init?.signal ?? undefined, redirect: init?.redirect ?? "follow" };
-}
-
 /**
- * A request's body as bytes: a string, a Blob, a form or a query as a Request reads it, with its
- * type. A stream never comes here: Node's fetch sends it.
+ * Whether a body goes over the process's sessions: none, or bytes no larger than
+ * sessionBodyBytes, as the package's Connect transports send.
  */
-async function bodyOf(body: BodyInit | null | undefined, headers: Headers): Promise<Sent["body"]> {
-  if (body === null || body === undefined) return undefined;
-  if (body instanceof Uint8Array) return body;
-  if (ArrayBuffer.isView(body)) return new Uint8Array(body.buffer, body.byteOffset, body.byteLength);
-  if (body instanceof ArrayBuffer) return new Uint8Array(body);
-
-  const read = new Request("https://body.invalid/", { method: "POST", body });
-  const type = read.headers.get("content-type");
-  if (type !== null && !headers.has("content-type")) headers.set("content-type", type);
-  return new Uint8Array(await read.arrayBuffer());
+function fitsSession(body: unknown): body is Uint8Array | undefined {
+  return body === undefined || (body instanceof Uint8Array && body.byteLength <= sessionBodyBytes);
 }
 
 /** The request's headers as HTTP/2 has them: its pseudo-headers, then the caller's, then fetch's defaults. */

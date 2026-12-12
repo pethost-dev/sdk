@@ -8,6 +8,8 @@ import * as http2 from "node:http2";
 import { check } from "../checks.ts";
 import { against, answer, dualStandIn, eventually, failure, http1StandIn, plainStandIn, pooled, standIn } from "./harness.ts";
 
+const encoder = new TextEncoder();
+
 check("transport: after a GOAWAY the next call goes on a new connection", async () => {
   const handle = (stream: http2.ServerHttp2Stream, _headers: http2.IncomingHttpHeaders, session: http2.ServerHttp2Session) => {
     answer(stream);
@@ -38,9 +40,9 @@ check("transport: a call above the last stream a GOAWAY says the server processe
   const server = await standIn(handle);
   await against(Promise.resolve(server), async () => {
     const { fetch } = pooled();
-    const processed = fetch(server.url, { method: "POST", body: "first" });
+    const processed = fetch(server.url, { method: "POST", body: encoder.encode("first") });
     await eventually(() => server.requests === 1, "the first call came");
-    const refused = fetch(server.url, { method: "POST", body: "second" });
+    const refused = fetch(server.url, { method: "POST", body: encoder.encode("second") });
 
     assert.equal(await (await processed).text(), "processed");
     assert.equal(await (await refused).text(), "again");
@@ -57,7 +59,7 @@ check("transport: a call the server refused unprocessed (REFUSED_STREAM) is made
   const server = await standIn(handle);
   await against(Promise.resolve(server), async () => {
     const { fetch } = pooled();
-    assert.equal(await (await fetch(server.url, { method: "POST", body: "once" })).text(), "again");
+    assert.equal(await (await fetch(server.url, { method: "POST", body: encoder.encode("once") })).text(), "again");
     assert.equal(server.requests, 2);
 
     const error = await failure(fetch(`${server.url}/always`, { method: "POST" }));

@@ -4497,11 +4497,8 @@ export interface PethostOptions {
   baseUrl?: string | undefined;
   /**
    * The `fetch` to call with. Default: the runtime's own; on Node, the package's own over HTTP/2,
-   * which every client of the process shares: one connection to each server for all the calls at
-   * once, which holds the process up only while a call is open. It calls Node's own fetch for a
-   * server that answers only HTTP/1.1, and for every call while `globalThis.fetch` is not Node's
-   * own, an environment variable names a proxy, or a dispatcher of undici's other than its plain
-   * Agent is the global one.
+   * which every client of the process shares (the README's "Connections" says when Node's own
+   * fetch makes a call instead).
    */
   fetch?: typeof globalThis.fetch | undefined;
   /**
@@ -4633,7 +4630,7 @@ export class Pethost {
     const fetch = options.fetch ?? network.fetch;
     const identify: connect.Interceptor = (next) => (request) => {
       request.header.set("Authorization", `Bearer ${options.token}`);
-      request.header.set("User-Agent", "pethost-typescript/0.12.1");
+      request.header.set("User-Agent", "pethost-typescript/0.12.2");
       return next(request);
     };
     this.#wire = connect.createClient(

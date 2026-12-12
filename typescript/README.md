@@ -185,11 +185,11 @@ On Node, a client calls over HTTP/2, and every client of the process shares its 
 each of Pethost's servers, however many calls are open at once, its address looked up without
 waiting on Node's thread pool. A connection with no call open does not keep the process running.
 Node's own `fetch` makes the call instead for a server that answers only HTTP/1.1, for a body
-larger than 256 KiB or given as a stream, which it sends on a connection of its own, and for every
-call while `globalThis.fetch` is replaced, an environment variable names a proxy, or a dispatcher
-of undici's other than its plain `Agent` is the global one. In a browser, a worker, Deno and Bun, a
-client calls the runtime's own `fetch`. Everywhere, a `fetch` given in the client's options is the
-one it calls.
+larger than 256 KiB, which it sends on a connection of its own, and for every call while
+`globalThis.fetch` is replaced, an environment variable names a proxy, or a dispatcher of undici's
+other than its plain `Agent` is the global one. In a browser, a worker, Deno and Bun, a client
+calls the runtime's own `fetch`. Everywhere, a `fetch` given in the client's options is the one it
+calls.
 
 ## Links
 

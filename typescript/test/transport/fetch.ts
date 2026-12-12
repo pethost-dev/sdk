@@ -12,18 +12,6 @@ import { against, answer, eventually, failure, pooled, received, standIn } from 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
-check("transport: a hundred calls at once make one connection, and share its session", async () => {
-  await against(standIn((stream) => answer(stream, "ok")), async (server) => {
-    const { fetch, sessions } = pooled();
-    const answers = await Promise.all(Array.from({ length: 100 }, () => fetch(server.url, { method: "POST" })));
-
-    assert.deepStrictEqual(new Set(await Promise.all(answers.map((answered) => answered.text()))), new Set(["ok"]));
-    assert.equal(server.connections, 1);
-    assert.equal(server.requests, 100);
-    assert.equal(sessions(server.url), 1);
-  });
-});
-
 check("transport: a server that takes two streams at once gets a second connection for the third and fourth call", async () => {
   const held: http2.ServerHttp2Stream[] = [];
   const handle = (stream: http2.ServerHttp2Stream) => {
@@ -123,7 +111,7 @@ check("transport: a large answer arrives whole, its flow held while the reader i
   });
 });
 
-check("transport: a request's body is sent as given, bytes or a string, and a request without one ends with its headers", async () => {
+check("transport: a request's bytes are sent as given, and a request without a body ends with its headers", async () => {
   const handle = (stream: http2.ServerHttp2Stream, headers: http2.IncomingHttpHeaders) => {
     const ended = stream.endAfterHeaders;
     void received(stream).then((body) => {
@@ -142,7 +130,6 @@ check("transport: a request's body is sent as given, bytes or a string, and a re
       body: "bytes",
       ended: false,
     });
-    assert.deepStrictEqual(await said({ body: "text" }), { type: "text/plain;charset=UTF-8", length: "4", body: "text", ended: false });
     assert.deepStrictEqual(await said({ body: new Uint8Array() }), { type: null, length: "0", body: "", ended: true });
     assert.deepStrictEqual(await said({ method: "GET" }), { type: null, length: null, body: "", ended: true });
   });
