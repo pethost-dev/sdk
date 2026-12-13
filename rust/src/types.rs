@@ -568,7 +568,7 @@ pub struct Project {
     pub running_services_action: ::core::option::Option<RunningServicesAction>,
     /// What Pethost watches and how each part stands.
     pub alerts: ::core::option::Option<ProjectAlerts>,
-    /// The newest 5 that [`GetProjectRequest::incidents_before`](crate::types::GetProjectRequest::incidents_before) selects, newest first: an open one in full but its evidence (`GetIncident`), a resolved one as its id, kind, times, message, `after_operation_id`, `quiet_reason` and flapping.
+    /// The newest 5 that [`GetProjectRequest::incidents_before`](crate::types::GetProjectRequest::incidents_before) selects, newest first: an open one in full but its evidence (`GetIncident`), a resolved one as its id, kind, service, `operation_id`, times, message, `after_operation_id`, `quiet_reason` and flapping.
     pub incidents: ::std::vec::Vec<Incident>,
     /// True = older ones remain: page with `incidents_before` and `incidents_before_id`.
     pub more_incidents: bool,
@@ -1848,10 +1848,11 @@ pub struct QueryHttpTrafficResponse {
     pub top_paths: ::std::vec::Vec<HttpPathTraffic>,
     /// The sequence of the newest request the machine had logged: summary, buckets and `top_paths` count every one up to it, and [`Client::tail_http_traffic`](crate::Client::tail_http_traffic) streams the later ones. 0 = none was logged.
     pub newest_sequence: u64,
+    /// Newest first: those the first page's summary, buckets and `top_paths` count, up to its `newest_sequence`.
     pub requests: ::std::vec::Vec<HttpRequest>,
     /// Empty = no more requests.
     pub next_page_token: ::std::string::String,
-    /// Where [`Client::tail_http_traffic`](crate::Client::tail_http_traffic) goes on from (`after_sequence`), so it misses no request newer than these: set on a first page with `request_limit`, empty or not. 0 = the machine had logged none.
+    /// Where [`Client::tail_http_traffic`](crate::Client::tail_http_traffic) goes on from (`after_sequence`), so it misses no request newer than these: `newest_sequence`, set on a first page with `request_limit`, empty or not. 0 = the machine had logged none, and a tail from 0 starts when it opens.
     pub tail_sequence: u64,
 }
 

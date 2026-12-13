@@ -149,12 +149,13 @@ func (c *Client) GetProject(ctx context.Context, request *GetProjectRequest) (*G
 // 443, 22), and one nothing listens on within a minute of its start, until a later deploy
 // finds it listening ([Service.PublishedPorts] lists what is open). With XPethost.Routes the
 // routes are yours and the machine names none. A project that publishes no port gets
-// `<project>.<apps_domain>` in its first deploy, for the one port it listens on. A service
-// with neither is private: the project's services reach it at `<service>:<port>`. A password
-// for visitors goes only as XPethost.Password, never into the file: every route then answers
-// 401 with a password page, over HTTPS only; nothing returns it ([Project.PasswordProtected]
-// says it is set); and Files that write /compose.yaml keep the `password_hash` line the
-// machine put in its `x-pethost`. All of compose.yaml is interpolated: $$ for $.
+// `<project>.<apps_domain>` for the one port it listens on, if that answers HTTP, in its first
+// deploy that succeeds (none after a restore). A service with neither is private: the
+// project's services reach it at `<service>:<port>`. A password for visitors goes only as
+// XPethost.Password, never into the file: every route then answers 401 with a password page,
+// over HTTPS only; nothing returns it ([Project.PasswordProtected] says it is set); and Files
+// that write /compose.yaml keep the `password_hash` line the machine put in its `x-pethost`.
+// All of compose.yaml is interpolated: $$ for $.
 //
 // The file runs as written, or is refused: the machine corrects nothing in it, in any version.
 // Refused, each violation saying what to write instead:
@@ -276,9 +277,8 @@ func (c *Client) DeployProject(ctx context.Context, request *DeployProjectReques
 // [CodeAlreadyExists] = the destination has a project of the project's id, or of the id a new
 // database takes, or OperationID is an operation of the project's or another move's already.
 // [CodeFailedPrecondition] = a database project with apps linked to it (the message names
-// them: move each, or unlink it), a machine needs an update first (the message names it), the
-// project has no deploy yet, or the destination's backups are off (its
-// [Machine.BackupsEnabled]), which a move goes through.
+// them: move each, or unlink it), the project has no deploy yet, or the destination's backups
+// are off (its [Machine.BackupsEnabled]), which a move goes through.
 func (c *Client) MoveProject(ctx context.Context, request *MoveProjectRequest) (*MoveProjectResponse, error) {
 	sent := orZero(request)
 	if sent.Workspace == "" {

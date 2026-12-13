@@ -506,8 +506,8 @@ type Project struct {
 	// What Pethost watches and how each part stands.
 	Alerts *ProjectAlerts
 	// The newest 5 that [GetProjectRequest.IncidentsBefore] selects, newest first: an open one in
-	// full but its evidence (GetIncident), a resolved one as its id, kind, times, message,
-	// [Incident.AfterOperationID], [Incident.QuietReason] and flapping.
+	// full but its evidence (GetIncident), a resolved one as its id, kind, service, OperationID,
+	// times, message, [Incident.AfterOperationID], [Incident.QuietReason] and flapping.
 	Incidents []Incident
 	// True = older ones remain: page with [GetProjectRequest.IncidentsBefore] and
 	// [GetProjectRequest.IncidentsBeforeID].
@@ -1773,12 +1773,15 @@ type QueryHTTPTrafficResponse struct {
 	// count every one up to it, and [Client.TailHTTPTraffic] streams the later ones. 0 = none was
 	// logged.
 	NewestSequence uint64
-	Requests       []HTTPRequest
+	// Newest first: those the first page's summary, buckets and TopPaths count, up to its
+	// NewestSequence.
+	Requests []HTTPRequest
 	// Empty = no more requests.
 	NextPageToken string
 	// Where [Client.TailHTTPTraffic] goes on from ([TailHTTPTrafficRequest.AfterSequence]), so it
-	// misses no request newer than these: set on a first page with
-	// [QueryHTTPTrafficRequest.RequestLimit], empty or not. 0 = the machine had logged none.
+	// misses no request newer than these: NewestSequence, set on a first page with
+	// [QueryHTTPTrafficRequest.RequestLimit], empty or not. 0 = the machine had logged none, and a
+	// tail from 0 starts when it opens.
 	TailSequence uint64
 }
 

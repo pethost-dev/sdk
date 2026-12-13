@@ -7584,8 +7584,8 @@ type Project_builder struct {
 	// What Pethost watches and how each part stands.
 	Alerts *ProjectAlerts
 	// The newest 5 that GetProjectRequest.incidents_before selects, newest first: an open one in
-	// full but its evidence (GetIncident), a resolved one as its id, kind, times, message,
-	// after_operation_id, quiet_reason and flapping.
+	// full but its evidence (GetIncident), a resolved one as its id, kind, service,
+	// operation_id, times, message, after_operation_id, quiet_reason and flapping.
 	Incidents []*Incident
 	// True = older ones remain: page with incidents_before and incidents_before_id.
 	MoreIncidents *bool
@@ -26631,11 +26631,13 @@ type QueryHttpTrafficResponse_builder struct {
 	// The sequence of the newest request the machine had logged: summary, buckets and top_paths
 	// count every one up to it, and TailHttpTraffic streams the later ones. 0 = none was logged.
 	NewestSequence *uint64
-	Requests       []*HttpRequest
-	NextPageToken  *string
+	// Newest first: those the first page's summary, buckets and top_paths count, up to its
+	// newest_sequence.
+	Requests      []*HttpRequest
+	NextPageToken *string
 	// Where TailHttpTraffic goes on from (after_sequence), so it misses no request newer than
-	// these: set on a first page with request_limit, empty or not. 0 = the machine had logged
-	// none.
+	// these: newest_sequence, set on a first page with request_limit, empty or not. 0 = the
+	// machine had logged none, and a tail from 0 starts when it opens.
 	TailSequence *uint64
 }
 

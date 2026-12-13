@@ -1783,8 +1783,8 @@ class Project:
             deploy, and Service.state is still what it was before. Absent = none.
         alerts: What Pethost watches and how each part stands.
         incidents: The newest 5 that get_project(incidents_before=) selects, newest first: an open one in
-            full but its evidence (GetIncident), a resolved one as its id, kind, times, message,
-            after_operation_id, quiet_reason and flapping.
+            full but its evidence (GetIncident), a resolved one as its id, kind, service,
+            operation_id, times, message, after_operation_id, quiet_reason and flapping.
         more_incidents: True = older ones remain: page with incidents_before and incidents_before_id.
         uptime_days: Oldest first, get_project(uptime_day_count=) of them, today's last.
         database: Set = a database project (create_database): its engine, its state and how apps sign in.
@@ -1886,8 +1886,8 @@ class Project:
 
     incidents: Sequence[Incident] = ()
     """The newest 5 that get_project(incidents_before=) selects, newest first: an open one in
-    full but its evidence (GetIncident), a resolved one as its id, kind, times, message,
-    after_operation_id, quiet_reason and flapping.
+    full but its evidence (GetIncident), a resolved one as its id, kind, service,
+    operation_id, times, message, after_operation_id, quiet_reason and flapping.
     """
 
     more_incidents: bool = False
@@ -5043,10 +5043,12 @@ class QueryHttpTrafficResponse:
         top_paths: The 10 busiest, busiest first.
         newest_sequence: The sequence of the newest request the machine had logged: summary, buckets and top_paths
             count every one up to it, and tail_http_traffic streams the later ones. 0 = none was logged.
+        requests: Newest first: those the first page's summary, buckets and top_paths count, up to its
+            newest_sequence.
         next_page_token: Empty = no more requests.
         tail_sequence: Where tail_http_traffic goes on from (after_sequence), so it misses no request newer than
-            these: set on a first page with request_limit, empty or not. 0 = the machine had logged
-            none.
+            these: newest_sequence, set on a first page with request_limit, empty or not. 0 = the
+            machine had logged none, and a tail from 0 starts when it opens.
     """
 
     start_time: datetime | None = None
@@ -5071,14 +5073,17 @@ class QueryHttpTrafficResponse:
     """
 
     requests: Sequence[HttpRequest] = ()
+    """Newest first: those the first page's summary, buckets and top_paths count, up to its
+    newest_sequence.
+    """
 
     next_page_token: str = ""
     """Empty = no more requests."""
 
     tail_sequence: int = 0
     """Where tail_http_traffic goes on from (after_sequence), so it misses no request newer than
-    these: set on a first page with request_limit, empty or not. 0 = the machine had logged
-    none.
+    these: newest_sequence, set on a first page with request_limit, empty or not. 0 = the
+    machine had logged none, and a tail from 0 starts when it opens.
     """
 
     def to_dict(self) -> dict[str, Any]:

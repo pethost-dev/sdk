@@ -1764,8 +1764,8 @@ class Project(Message[_ProjectFields]):
             ```
         incidents:
             The newest 5 that GetProjectRequest.incidents_before selects, newest first: an open one in
-            full but its evidence (GetIncident), a resolved one as its id, kind, times, message,
-            after_operation_id, quiet_reason and flapping.
+            full but its evidence (GetIncident), a resolved one as its id, kind, service,
+            operation_id, times, message, after_operation_id, quiet_reason and flapping.
 
             ```proto
             repeated pethost.panel.v1.Incident incidents = 24;
@@ -7532,6 +7532,9 @@ class QueryHttpTrafficResponse(Message[_QueryHttpTrafficResponseFields]):
             optional uint64 newest_sequence = 9;
             ```
         requests:
+            Newest first: those the first page's summary, buckets and top_paths count, up to its
+            newest_sequence.
+
             ```proto
             repeated pethost.panel.v1.HttpRequest requests = 6;
             ```
@@ -7543,8 +7546,8 @@ class QueryHttpTrafficResponse(Message[_QueryHttpTrafficResponseFields]):
             ```
         tail_sequence:
             Where TailHttpTraffic goes on from (after_sequence), so it misses no request newer than
-            these: set on a first page with request_limit, empty or not. 0 = the machine had logged
-            none.
+            these: newest_sequence, set on a first page with request_limit, empty or not. 0 = the
+            machine had logged none, and a tail from 0 starts when it opens.
 
             ```proto
             optional uint64 tail_sequence = 10;

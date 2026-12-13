@@ -1543,8 +1543,8 @@ export type Project = Message<"pethost.panel.v1.Project"> & {
 
   /**
    * The newest 5 that GetProjectRequest.incidents_before selects, newest first: an open one in
-   * full but its evidence (GetIncident), a resolved one as its id, kind, times, message,
-   * after_operation_id, quiet_reason and flapping.
+   * full but its evidence (GetIncident), a resolved one as its id, kind, service,
+   * operation_id, times, message, after_operation_id, quiet_reason and flapping.
    *
    * @generated from field: repeated pethost.panel.v1.Incident incidents = 24;
    */
@@ -6116,6 +6116,9 @@ export type QueryHttpTrafficResponse = Message<"pethost.panel.v1.QueryHttpTraffi
   newestSequence: bigint;
 
   /**
+   * Newest first: those the first page's summary, buckets and top_paths count, up to its
+   * newest_sequence.
+   *
    * @generated from field: repeated pethost.panel.v1.HttpRequest requests = 6;
    */
   requests: HttpRequest[];
@@ -6129,8 +6132,8 @@ export type QueryHttpTrafficResponse = Message<"pethost.panel.v1.QueryHttpTraffi
 
   /**
    * Where TailHttpTraffic goes on from (after_sequence), so it misses no request newer than
-   * these: set on a first page with request_limit, empty or not. 0 = the machine had logged
-   * none.
+   * these: newest_sequence, set on a first page with request_limit, empty or not. 0 = the
+   * machine had logged none, and a tail from 0 starts when it opens.
    *
    * @generated from field: uint64 tail_sequence = 10;
    */
@@ -9160,7 +9163,8 @@ export const PanelService: GenService<{
    * 22), and one nothing listens on within a minute of its start, until a later deploy finds it
    * listening (`Service.published_ports` lists what is open). With `x_pethost.routes` the routes
    * are yours and the machine names none. A project that publishes no port gets
-   * `<project>.<apps_domain>` in its first deploy, for the one port it listens on.
+   * `<project>.<apps_domain>` for the one port it listens on, if that answers HTTP, in its first
+   * deploy that succeeds (none after a restore).
    * A service with neither is private: the project's services reach it at `<service>:<port>`.
    * A password for visitors goes only as `x_pethost.password`, never into the file: every route
    * then answers 401 with a password page, over HTTPS only; nothing returns it
@@ -9274,9 +9278,8 @@ export const PanelService: GenService<{
    * reach. ALREADY_EXISTS = the destination has a project of the project's id, or of the id a new
    * database takes, or operation_id is an operation of the project's or another move's already.
    * FAILED_PRECONDITION = a database project with apps linked to it (the message
-   * names them: move each, or unlink it), a machine needs an update first (the message names it),
-   * the project has no deploy yet, or the destination's backups are off (its
-   * Machine.backups_enabled), which a move goes through.
+   * names them: move each, or unlink it), the project has no deploy yet, or the
+   * destination's backups are off (its Machine.backups_enabled), which a move goes through.
    *
    * @generated from rpc pethost.panel.v1.PanelService.MoveProject
    */

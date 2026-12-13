@@ -10839,8 +10839,8 @@ pub struct ProjectView<'a> {
         super::super::__buffa::view::ProjectAlertsView<'a>,
     >,
     /// The newest 5 that GetProjectRequest.incidents_before selects, newest first: an open one in
-    /// full but its evidence (GetIncident), a resolved one as its id, kind, times, message,
-    /// after_operation_id, quiet_reason and flapping.
+    /// full but its evidence (GetIncident), a resolved one as its id, kind, service,
+    /// operation_id, times, message, after_operation_id, quiet_reason and flapping.
     ///
     /// Field 24: `incidents`
     pub incidents: ::buffa::RepeatedView<
@@ -12366,8 +12366,8 @@ impl ProjectOwnedView {
         &self.0.reborrow().alerts
     }
     /// The newest 5 that GetProjectRequest.incidents_before selects, newest first: an open one in
-    /// full but its evidence (GetIncident), a resolved one as its id, kind, times, message,
-    /// after_operation_id, quiet_reason and flapping.
+    /// full but its evidence (GetIncident), a resolved one as its id, kind, service,
+    /// operation_id, times, message, after_operation_id, quiet_reason and flapping.
     ///
     /// Field 24: `incidents`
     #[must_use]
@@ -50787,6 +50787,9 @@ pub struct QueryHttpTrafficResponseView<'a> {
     ///
     /// Field 9: `newest_sequence`
     pub newest_sequence: ::core::option::Option<u64>,
+    /// Newest first: those the first page's summary, buckets and top_paths count, up to its
+    /// newest_sequence.
+    ///
     /// Field 6: `requests`
     pub requests: ::buffa::RepeatedView<
         'a,
@@ -50797,8 +50800,8 @@ pub struct QueryHttpTrafficResponseView<'a> {
     /// Field 7: `next_page_token`
     pub next_page_token: ::core::option::Option<&'a str>,
     /// Where TailHttpTraffic goes on from (after_sequence), so it misses no request newer than
-    /// these: set on a first page with request_limit, empty or not. 0 = the machine had logged
-    /// none.
+    /// these: newest_sequence, set on a first page with request_limit, empty or not. 0 = the
+    /// machine had logged none, and a tail from 0 starts when it opens.
     ///
     /// Field 10: `tail_sequence`
     pub tail_sequence: ::core::option::Option<u64>,
@@ -51468,6 +51471,9 @@ impl QueryHttpTrafficResponseOwnedView {
     pub fn newest_sequence(&self) -> ::core::option::Option<u64> {
         self.0.reborrow().newest_sequence
     }
+    /// Newest first: those the first page's summary, buckets and top_paths count, up to its
+    /// newest_sequence.
+    ///
     /// Field 6: `requests`
     #[must_use]
     pub fn requests(
@@ -51483,8 +51489,8 @@ impl QueryHttpTrafficResponseOwnedView {
         self.0.reborrow().next_page_token
     }
     /// Where TailHttpTraffic goes on from (after_sequence), so it misses no request newer than
-    /// these: set on a first page with request_limit, empty or not. 0 = the machine had logged
-    /// none.
+    /// these: newest_sequence, set on a first page with request_limit, empty or not. 0 = the
+    /// machine had logged none, and a tail from 0 starts when it opens.
     ///
     /// Field 10: `tail_sequence`
     #[must_use]

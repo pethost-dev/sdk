@@ -1373,8 +1373,8 @@ export interface Project {
   alerts?: ProjectAlerts;
   /**
    * The newest 5 that GetProjectRequest.incidentsBefore selects, newest first: an open one in full
-   * but its evidence (GetIncident), a resolved one as its id, kind, times, message,
-   * afterOperationId, quietReason and flapping.
+   * but its evidence (GetIncident), a resolved one as its id, kind, service, operationId, times,
+   * message, afterOperationId, quietReason and flapping.
    */
   incidents: Incident[];
   /** True = older ones remain: page with incidentsBefore and incidentsBeforeId. */
@@ -3513,13 +3513,17 @@ export interface QueryHttpTrafficResponse {
    * ones. 0 = none was logged.
    */
   newestSequence: bigint;
+  /**
+   * Newest first: those the first page's summary, buckets and topPaths count, up to its
+   * newestSequence.
+   */
   requests: HttpRequest[];
   /** Empty = no more requests. */
   nextPageToken: string;
   /**
    * Where {@link Pethost.tailHttpTraffic | tailHttpTraffic} goes on from (afterSequence), so it
-   * misses no request newer than these: set on a first page with requestLimit, empty or not. 0 = the
-   * machine had logged none.
+   * misses no request newer than these: newestSequence, set on a first page with requestLimit, empty
+   * or not. 0 = the machine had logged none, and a tail from 0 starts when it opens.
    */
   tailSequence: bigint;
 }
@@ -4630,7 +4634,7 @@ export class Pethost {
     const fetch = options.fetch ?? network.fetch;
     const identify: connect.Interceptor = (next) => (request) => {
       request.header.set("Authorization", `Bearer ${options.token}`);
-      request.header.set("User-Agent", "pethost-typescript/0.12.2");
+      request.header.set("User-Agent", "pethost-typescript/0.12.3");
       return next(request);
     };
     this.#wire = connect.createClient(
@@ -4782,13 +4786,14 @@ export class Pethost {
    * (`sshCommand` tunnels to it), a machine port of the machine's own (80, 443, 22), and one nothing
    * listens on within a minute of its start, until a later deploy finds it listening
    * (`Service.publishedPorts` lists what is open). With `xPethost.routes` the routes are yours and
-   * the machine names none. A project that publishes no port gets `<project>.<apps_domain>` in its
-   * first deploy, for the one port it listens on. A service with neither is private: the project's
-   * services reach it at `<service>:<port>`. A password for visitors goes only as
-   * `xPethost.password`, never into the file: every route then answers 401 with a password page,
-   * over HTTPS only; nothing returns it (`Project.passwordProtected` says it is set); and `files`
-   * that write /compose.yaml keep the `password_hash` line the machine put in its `x-pethost`. All
-   * of compose.yaml is interpolated: $$ for $.
+   * the machine names none. A project that publishes no port gets `<project>.<apps_domain>` for the
+   * one port it listens on, if that answers HTTP, in its first deploy that succeeds (none after a
+   * restore). A service with neither is private: the project's services reach it at
+   * `<service>:<port>`. A password for visitors goes only as `xPethost.password`, never into the
+   * file: every route then answers 401 with a password page, over HTTPS only; nothing returns it
+   * (`Project.passwordProtected` says it is set); and `files` that write /compose.yaml keep the
+   * `password_hash` line the machine put in its `x-pethost`. All of compose.yaml is interpolated: $$
+   * for $.
    *
    * The file runs as written, or is refused: the machine corrects nothing in it, in any version.
    * Refused, each violation saying what to write instead:
@@ -4912,9 +4917,8 @@ export class Pethost {
    * ALREADY_EXISTS = the destination has a project of the project's id, or of the id a new database
    * takes, or operationId is an operation of the project's or another move's already.
    * FAILED_PRECONDITION = a database project with apps linked to it (the message names them: move
-   * each, or unlink it), a machine needs an update first (the message names it), the project has no
-   * deploy yet, or the destination's backups are off (its Machine.backupsEnabled), which a move goes
-   * through.
+   * each, or unlink it), the project has no deploy yet, or the destination's backups are off (its
+   * Machine.backupsEnabled), which a move goes through.
    *
    * Destructive: it may delete or overwrite something.
    *

@@ -12845,8 +12845,8 @@ pub struct Project {
     )]
     pub alerts: ::buffa::MessageField<ProjectAlerts, ::buffa::Inline<ProjectAlerts>>,
     /// The newest 5 that GetProjectRequest.incidents_before selects, newest first: an open one in
-    /// full but its evidence (GetIncident), a resolved one as its id, kind, times, message,
-    /// after_operation_id, quiet_reason and flapping.
+    /// full but its evidence (GetIncident), a resolved one as its id, kind, service,
+    /// operation_id, times, message, after_operation_id, quiet_reason and flapping.
     ///
     /// Field 24: `incidents`
     #[serde(
@@ -41296,6 +41296,9 @@ pub struct QueryHttpTrafficResponse {
         skip_serializing_if = "::core::option::Option::is_none"
     )]
     pub newest_sequence: ::core::option::Option<u64>,
+    /// Newest first: those the first page's summary, buckets and top_paths count, up to its
+    /// newest_sequence.
+    ///
     /// Field 6: `requests`
     #[serde(
         rename = "requests",
@@ -41312,8 +41315,8 @@ pub struct QueryHttpTrafficResponse {
     )]
     pub next_page_token: ::core::option::Option<::buffa::alloc::string::String>,
     /// Where TailHttpTraffic goes on from (after_sequence), so it misses no request newer than
-    /// these: set on a first page with request_limit, empty or not. 0 = the machine had logged
-    /// none.
+    /// these: newest_sequence, set on a first page with request_limit, empty or not. 0 = the
+    /// machine had logged none, and a tail from 0 starts when it opens.
     ///
     /// Field 10: `tail_sequence`
     #[serde(

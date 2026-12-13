@@ -118,7 +118,8 @@ class PanelService(Protocol):
         22), and one nothing listens on within a minute of its start, until a later deploy finds it
         listening (`Service.published_ports` lists what is open). With `x_pethost.routes` the routes
         are yours and the machine names none. A project that publishes no port gets
-        `<project>.<apps_domain>` in its first deploy, for the one port it listens on.
+        `<project>.<apps_domain>` for the one port it listens on, if that answers HTTP, in its first
+        deploy that succeeds (none after a restore).
         A service with neither is private: the project's services reach it at `<service>:<port>`.
         A password for visitors goes only as `x_pethost.password`, never into the file: every route
         then answers 401 with a password page, over HTTPS only; nothing returns it
@@ -224,9 +225,8 @@ class PanelService(Protocol):
         reach. ALREADY_EXISTS = the destination has a project of the project's id, or of the id a new
         database takes, or operation_id is an operation of the project's or another move's already.
         FAILED_PRECONDITION = a database project with apps linked to it (the message
-        names them: move each, or unlink it), a machine needs an update first (the message names it),
-        the project has no deploy yet, or the destination's backups are off (its
-        Machine.backups_enabled), which a move goes through.
+        names them: move each, or unlink it), the project has no deploy yet, or the
+        destination's backups are off (its Machine.backups_enabled), which a move goes through.
         """
         raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
 
@@ -973,7 +973,8 @@ class PanelServiceClient(ConnectClient):
         22), and one nothing listens on within a minute of its start, until a later deploy finds it
         listening (`Service.published_ports` lists what is open). With `x_pethost.routes` the routes
         are yours and the machine names none. A project that publishes no port gets
-        `<project>.<apps_domain>` in its first deploy, for the one port it listens on.
+        `<project>.<apps_domain>` for the one port it listens on, if that answers HTTP, in its first
+        deploy that succeeds (none after a restore).
         A service with neither is private: the project's services reach it at `<service>:<port>`.
         A password for visitors goes only as `x_pethost.password`, never into the file: every route
         then answers 401 with a password page, over HTTPS only; nothing returns it
@@ -1113,9 +1114,8 @@ class PanelServiceClient(ConnectClient):
         reach. ALREADY_EXISTS = the destination has a project of the project's id, or of the id a new
         database takes, or operation_id is an operation of the project's or another move's already.
         FAILED_PRECONDITION = a database project with apps linked to it (the message
-        names them: move each, or unlink it), a machine needs an update first (the message names it),
-        the project has no deploy yet, or the destination's backups are off (its
-        Machine.backups_enabled), which a move goes through.
+        names them: move each, or unlink it), the project has no deploy yet, or the
+        destination's backups are off (its Machine.backups_enabled), which a move goes through.
         """
         return await self.execute_unary(
             request=request,
@@ -1857,7 +1857,8 @@ class PanelServiceSync(Protocol):
         22), and one nothing listens on within a minute of its start, until a later deploy finds it
         listening (`Service.published_ports` lists what is open). With `x_pethost.routes` the routes
         are yours and the machine names none. A project that publishes no port gets
-        `<project>.<apps_domain>` in its first deploy, for the one port it listens on.
+        `<project>.<apps_domain>` for the one port it listens on, if that answers HTTP, in its first
+        deploy that succeeds (none after a restore).
         A service with neither is private: the project's services reach it at `<service>:<port>`.
         A password for visitors goes only as `x_pethost.password`, never into the file: every route
         then answers 401 with a password page, over HTTPS only; nothing returns it
@@ -1963,9 +1964,8 @@ class PanelServiceSync(Protocol):
         reach. ALREADY_EXISTS = the destination has a project of the project's id, or of the id a new
         database takes, or operation_id is an operation of the project's or another move's already.
         FAILED_PRECONDITION = a database project with apps linked to it (the message
-        names them: move each, or unlink it), a machine needs an update first (the message names it),
-        the project has no deploy yet, or the destination's backups are off (its
-        Machine.backups_enabled), which a move goes through.
+        names them: move each, or unlink it), the project has no deploy yet, or the
+        destination's backups are off (its Machine.backups_enabled), which a move goes through.
         """
         raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
 
@@ -2706,7 +2706,8 @@ class PanelServiceClientSync(ConnectClientSync):
         22), and one nothing listens on within a minute of its start, until a later deploy finds it
         listening (`Service.published_ports` lists what is open). With `x_pethost.routes` the routes
         are yours and the machine names none. A project that publishes no port gets
-        `<project>.<apps_domain>` in its first deploy, for the one port it listens on.
+        `<project>.<apps_domain>` for the one port it listens on, if that answers HTTP, in its first
+        deploy that succeeds (none after a restore).
         A service with neither is private: the project's services reach it at `<service>:<port>`.
         A password for visitors goes only as `x_pethost.password`, never into the file: every route
         then answers 401 with a password page, over HTTPS only; nothing returns it
@@ -2844,9 +2845,8 @@ class PanelServiceClientSync(ConnectClientSync):
         reach. ALREADY_EXISTS = the destination has a project of the project's id, or of the id a new
         database takes, or operation_id is an operation of the project's or another move's already.
         FAILED_PRECONDITION = a database project with apps linked to it (the message
-        names them: move each, or unlink it), a machine needs an update first (the message names it),
-        the project has no deploy yet, or the destination's backups are off (its
-        Machine.backups_enabled), which a move goes through.
+        names them: move each, or unlink it), the project has no deploy yet, or the
+        destination's backups are off (its Machine.backups_enabled), which a move goes through.
         """
         return self.execute_unary(
             request=request,
