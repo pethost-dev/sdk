@@ -4634,7 +4634,7 @@ export class Pethost {
     const fetch = options.fetch ?? network.fetch;
     const identify: connect.Interceptor = (next) => (request) => {
       request.header.set("Authorization", `Bearer ${options.token}`);
-      request.header.set("User-Agent", "pethost-typescript/0.12.3");
+      request.header.set("User-Agent", "pethost-typescript/0.12.4");
       return next(request);
     };
     this.#wire = connect.createClient(
