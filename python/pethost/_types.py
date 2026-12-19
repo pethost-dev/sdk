@@ -2835,10 +2835,11 @@ class Operation:
             create_project's files; a move lists both paths. A commit's or an
             archive's own files are not listed: github_commit or archive_name says what they brought.
         changed_path_count: DEPLOY: the paths its request changed, in all.
-        files_kept: DEPLOY: true = the machine keeps the files it deployed, which are no longer the project's:
-            deploy_project(rollback_deploy_id=) puts them back. It keeps the 3 newest versions of the files
-            before the current one; of deploys that changed only /.env or x-pethost, whose files are the
-            same, the newest has it.
+        files_kept: DEPLOY: true = the project can go back to the files it deployed, which are no longer its own:
+            deploy_project(rollback_deploy_id=) puts them back (a github project: deploy its github_commit,
+            another commit of the same source, as deploy_project(commit=)). The machine keeps the 3 newest
+            versions of the files before the current one; of deploys that changed only /.env or x-pethost,
+            whose files are the same, the newest has it.
         files_operation_id: DEPLOY: the deploy that first deployed its files: itself when its request brought or changed
             files (a commit, an archive, a file other than /.env); else an earlier one, as after a deploy
             that changed only /.env or x-pethost.
@@ -2913,10 +2914,11 @@ class Operation:
     """DEPLOY: the paths its request changed, in all."""
 
     files_kept: bool = False
-    """DEPLOY: true = the machine keeps the files it deployed, which are no longer the project's:
-    deploy_project(rollback_deploy_id=) puts them back. It keeps the 3 newest versions of the files
-    before the current one; of deploys that changed only /.env or x-pethost, whose files are the
-    same, the newest has it.
+    """DEPLOY: true = the project can go back to the files it deployed, which are no longer its own:
+    deploy_project(rollback_deploy_id=) puts them back (a github project: deploy its github_commit,
+    another commit of the same source, as deploy_project(commit=)). The machine keeps the 3 newest
+    versions of the files before the current one; of deploys that changed only /.env or x-pethost,
+    whose files are the same, the newest has it.
     """
 
     files_operation_id: str = ""
@@ -4011,16 +4013,16 @@ class Database:
         data_bytes: Postgres, MariaDB: its databases' size; Valkey: its data in memory. On disk: Project.volumes.
         connections: Open now.
         max_connections: Valkey: maxclients.
-        linked_projects: The projects that reach it: create_project's link_databases or link_database linked them. Each
-            signs in as the apps' user (connection), but those of own_user_projects.
+        linked_projects: The projects linked to it. Each signs in as the apps' user (connection), but those of
+            own_user_projects.
         service: The service of Project.services that runs the database.
         volume: The volume of Project.volumes that holds its data.
         console_command: The console, for OpenTerminal in `service`: psql or mariadb signed in as the superuser, or
             valkey-cli.
-        own_user_projects: Of linked_projects, those linked with own_user (DatabaseLinkRequest): each signs in as a user
-            of its own, to a database of its own, both named as it, with the password in its /.env. The
-            others sign in as the apps' user, `app` (a Valkey's `default`), whether link_databases or
-            link_database linked them; only link_databases wrote how into an app's /.env.
+        own_user_projects: Of linked_projects, those for which create_project's link_databases (own_user) or move_project
+            made a user: each signs in as it, to a database of its own, both named as the project, with
+            the password in its /.env. The others sign in as the apps' user, `app` (a Valkey's
+            `default`); link_database wrote nothing of how into an app's /.env.
     """
 
     engine: DatabaseEngine = DatabaseEngine.UNSPECIFIED
@@ -4046,8 +4048,8 @@ class Database:
     """Valkey: maxclients."""
 
     linked_projects: Sequence[str] = ()
-    """The projects that reach it: create_project's link_databases or link_database linked them. Each
-    signs in as the apps' user (connection), but those of own_user_projects.
+    """The projects linked to it. Each signs in as the apps' user (connection), but those of
+    own_user_projects.
     """
 
     connection: DatabaseConnection | None = None
@@ -4064,10 +4066,10 @@ class Database:
     """
 
     own_user_projects: Sequence[str] = ()
-    """Of linked_projects, those linked with own_user (DatabaseLinkRequest): each signs in as a user
-    of its own, to a database of its own, both named as it, with the password in its /.env. The
-    others sign in as the apps' user, `app` (a Valkey's `default`), whether link_databases or
-    link_database linked them; only link_databases wrote how into an app's /.env.
+    """Of linked_projects, those for which create_project's link_databases (own_user) or move_project
+    made a user: each signs in as it, to a database of its own, both named as the project, with
+    the password in its /.env. The others sign in as the apps' user, `app` (a Valkey's
+    `default`); link_database wrote nothing of how into an app's /.env.
     """
 
     def to_dict(self) -> dict[str, Any]:
@@ -4164,7 +4166,7 @@ class DatabaseSummary:
         linked_projects: As in Database: all but own_user_projects sign in as the apps' user.
         server_version: As in Database: empty = not answering, its figures are zero.
         memory_limit_bytes: Its size, as in Database.
-        own_user_projects: Of linked_projects, those with own_user, as in Database.
+        own_user_projects: Of linked_projects, as in Database.
     """
 
     engine: DatabaseEngine = DatabaseEngine.UNSPECIFIED
@@ -4186,7 +4188,7 @@ class DatabaseSummary:
     """Its size, as in Database."""
 
     own_user_projects: Sequence[str] = ()
-    """Of linked_projects, those with own_user, as in Database."""
+    """Of linked_projects, as in Database."""
 
     def to_dict(self) -> dict[str, Any]:
         """This message as the API's JSON has it, for `json.dumps`: a key is the API's name of a field, an
@@ -4992,7 +4994,7 @@ class HttpTrafficFilter:
         method: E.g. "GET".
         path_contains: Without the query; any case.
         path_pattern: As HttpPathTraffic.path_pattern, e.g. "/recipes/*".
-        status_class: 1-5: 5 = 5xx.
+        status_class: 1-5 = a class: 5 = 5xx. 100-599 = one status: 404.
     """
 
     host: str = ""
@@ -5008,7 +5010,7 @@ class HttpTrafficFilter:
     """As HttpPathTraffic.path_pattern, e.g. "/recipes/*"."""
 
     status_class: int = 0
-    """1-5: 5 = 5xx."""
+    """1-5 = a class: 5 = 5xx. 100-599 = one status: 404."""
 
     def to_dict(self) -> dict[str, Any]:
         """This message as the API's JSON has it, for `json.dumps`: a key is the API's name of a field, an

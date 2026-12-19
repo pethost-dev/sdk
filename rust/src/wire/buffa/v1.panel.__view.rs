@@ -18742,10 +18742,11 @@ pub struct OperationView<'a> {
     ///
     /// Field 18: `changed_path_count`
     pub changed_path_count: ::core::option::Option<u32>,
-    /// DEPLOY: true = the machine keeps the files it deployed, which are no longer the project's:
-    /// DeployProject.rollback_deploy_id puts them back. It keeps the 3 newest versions of the files
-    /// before the current one; of deploys that changed only /.env or x-pethost, whose files are the
-    /// same, the newest has it.
+    /// DEPLOY: true = the project can go back to the files it deployed, which are no longer its own:
+    /// DeployProject.rollback_deploy_id puts them back (a github project: deploy its github_commit,
+    /// another commit of the same source, as DeployProject.commit). The machine keeps the 3 newest
+    /// versions of the files before the current one; of deploys that changed only /.env or x-pethost,
+    /// whose files are the same, the newest has it.
     ///
     /// Field 19: `files_kept`
     pub files_kept: ::core::option::Option<bool>,
@@ -19588,10 +19589,11 @@ impl OperationOwnedView {
     pub fn changed_path_count(&self) -> ::core::option::Option<u32> {
         self.0.reborrow().changed_path_count
     }
-    /// DEPLOY: true = the machine keeps the files it deployed, which are no longer the project's:
-    /// DeployProject.rollback_deploy_id puts them back. It keeps the 3 newest versions of the files
-    /// before the current one; of deploys that changed only /.env or x-pethost, whose files are the
-    /// same, the newest has it.
+    /// DEPLOY: true = the project can go back to the files it deployed, which are no longer its own:
+    /// DeployProject.rollback_deploy_id puts them back (a github project: deploy its github_commit,
+    /// another commit of the same source, as DeployProject.commit). The machine keeps the 3 newest
+    /// versions of the files before the current one; of deploys that changed only /.env or x-pethost,
+    /// whose files are the same, the newest has it.
     ///
     /// Field 19: `files_kept`
     #[must_use]
@@ -31722,8 +31724,8 @@ pub struct DatabaseView<'a> {
     ///
     /// Field 7: `max_connections`
     pub max_connections: ::core::option::Option<u32>,
-    /// The projects that reach it: CreateProject's link_databases or LinkDatabase linked them. Each
-    /// signs in as the apps' user (connection), but those of own_user_projects.
+    /// The projects linked to it. Each signs in as the apps' user (connection), but those of
+    /// own_user_projects.
     ///
     /// Field 8: `linked_projects`
     pub linked_projects: ::buffa::RepeatedView<'a, &'a str>,
@@ -31744,10 +31746,10 @@ pub struct DatabaseView<'a> {
     ///
     /// Field 12: `console_command`
     pub console_command: ::buffa::RepeatedView<'a, &'a str>,
-    /// Of linked_projects, those linked with own_user (DatabaseLinkRequest): each signs in as a user
-    /// of its own, to a database of its own, both named as it, with the password in its /.env. The
-    /// others sign in as the apps' user, `app` (a Valkey's `default`), whether link_databases or
-    /// LinkDatabase linked them; only link_databases wrote how into an app's /.env.
+    /// Of linked_projects, those for which CreateProject's link_databases (own_user) or MoveProject
+    /// made a user: each signs in as it, to a database of its own, both named as the project, with
+    /// the password in its /.env. The others sign in as the apps' user, `app` (a Valkey's
+    /// `default`); LinkDatabase wrote nothing of how into an app's /.env.
     ///
     /// Field 13: `own_user_projects`
     pub own_user_projects: ::buffa::RepeatedView<'a, &'a str>,
@@ -32285,8 +32287,8 @@ impl DatabaseOwnedView {
     pub fn max_connections(&self) -> ::core::option::Option<u32> {
         self.0.reborrow().max_connections
     }
-    /// The projects that reach it: CreateProject's link_databases or LinkDatabase linked them. Each
-    /// signs in as the apps' user (connection), but those of own_user_projects.
+    /// The projects linked to it. Each signs in as the apps' user (connection), but those of
+    /// own_user_projects.
     ///
     /// Field 8: `linked_projects`
     #[must_use]
@@ -32324,10 +32326,10 @@ impl DatabaseOwnedView {
     pub fn console_command(&self) -> &::buffa::RepeatedView<'_, &'_ str> {
         &self.0.reborrow().console_command
     }
-    /// Of linked_projects, those linked with own_user (DatabaseLinkRequest): each signs in as a user
-    /// of its own, to a database of its own, both named as it, with the password in its /.env. The
-    /// others sign in as the apps' user, `app` (a Valkey's `default`), whether link_databases or
-    /// LinkDatabase linked them; only link_databases wrote how into an app's /.env.
+    /// Of linked_projects, those for which CreateProject's link_databases (own_user) or MoveProject
+    /// made a user: each signs in as it, to a database of its own, both named as the project, with
+    /// the password in its /.env. The others sign in as the apps' user, `app` (a Valkey's
+    /// `default`); LinkDatabase wrote nothing of how into an app's /.env.
     ///
     /// Field 13: `own_user_projects`
     #[must_use]
@@ -32825,7 +32827,7 @@ pub struct DatabaseSummaryView<'a> {
     ///
     /// Field 7: `memory_limit_bytes`
     pub memory_limit_bytes: ::core::option::Option<u64>,
-    /// Of linked_projects, those with own_user, as in Database.
+    /// Of linked_projects, as in Database.
     ///
     /// Field 8: `own_user_projects`
     pub own_user_projects: ::buffa::RepeatedView<'a, &'a str>,
@@ -33231,7 +33233,7 @@ impl DatabaseSummaryOwnedView {
     pub fn memory_limit_bytes(&self) -> ::core::option::Option<u64> {
         self.0.reborrow().memory_limit_bytes
     }
-    /// Of linked_projects, those with own_user, as in Database.
+    /// Of linked_projects, as in Database.
     ///
     /// Field 8: `own_user_projects`
     #[must_use]
@@ -49790,7 +49792,7 @@ pub struct HttpTrafficFilterView<'a> {
     ///
     /// Field 4: `path_pattern`
     pub path_pattern: ::core::option::Option<&'a str>,
-    /// 1-5: 5 = 5xx.
+    /// 1-5 = a class: 5 = 5xx. 100-599 = one status: 404.
     ///
     /// Field 5: `status_class`
     pub status_class: ::core::option::Option<u32>,
@@ -50103,7 +50105,7 @@ impl HttpTrafficFilterOwnedView {
     pub fn path_pattern(&self) -> ::core::option::Option<&'_ str> {
         self.0.reborrow().path_pattern
     }
-    /// 1-5: 5 = 5xx.
+    /// 1-5 = a class: 5 = 5xx. 100-599 = one status: 404.
     ///
     /// Field 5: `status_class`
     #[must_use]

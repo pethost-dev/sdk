@@ -3006,10 +3006,11 @@ class Operation(Message[_OperationFields]):
             optional uint32 changed_path_count = 18;
             ```
         files_kept:
-            DEPLOY: true = the machine keeps the files it deployed, which are no longer the project's:
-            DeployProject.rollback_deploy_id puts them back. It keeps the 3 newest versions of the files
-            before the current one; of deploys that changed only /.env or x-pethost, whose files are the
-            same, the newest has it.
+            DEPLOY: true = the project can go back to the files it deployed, which are no longer its own:
+            DeployProject.rollback_deploy_id puts them back (a github project: deploy its github_commit,
+            another commit of the same source, as DeployProject.commit). The machine keeps the 3 newest
+            versions of the files before the current one; of deploys that changed only /.env or x-pethost,
+            whose files are the same, the newest has it.
 
             ```proto
             optional bool files_kept = 19;
@@ -4672,8 +4673,8 @@ class Database(Message[_DatabaseFields]):
             optional uint32 max_connections = 7;
             ```
         linked_projects:
-            The projects that reach it: CreateProject's link_databases or LinkDatabase linked them. Each
-            signs in as the apps' user (connection), but those of own_user_projects.
+            The projects linked to it. Each signs in as the apps' user (connection), but those of
+            own_user_projects.
 
             ```proto
             repeated string linked_projects = 8;
@@ -4702,10 +4703,10 @@ class Database(Message[_DatabaseFields]):
             repeated string console_command = 12;
             ```
         own_user_projects:
-            Of linked_projects, those linked with own_user (DatabaseLinkRequest): each signs in as a user
-            of its own, to a database of its own, both named as it, with the password in its /.env. The
-            others sign in as the apps' user, `app` (a Valkey's `default`), whether link_databases or
-            LinkDatabase linked them; only link_databases wrote how into an app's /.env.
+            Of linked_projects, those for which CreateProject's link_databases (own_user) or MoveProject
+            made a user: each signs in as it, to a database of its own, both named as the project, with
+            the password in its /.env. The others sign in as the apps' user, `app` (a Valkey's
+            `default`); LinkDatabase wrote nothing of how into an app's /.env.
 
             ```proto
             repeated string own_user_projects = 13;
@@ -4877,7 +4878,7 @@ class DatabaseSummary(Message[_DatabaseSummaryFields]):
             optional uint64 memory_limit_bytes = 7;
             ```
         own_user_projects:
-            Of linked_projects, those with own_user, as in Database.
+            Of linked_projects, as in Database.
 
             ```proto
             repeated string own_user_projects = 8;
@@ -7367,7 +7368,7 @@ class HttpTrafficFilter(Message[_HttpTrafficFilterFields]):
             optional string path_pattern = 4;
             ```
         status_class:
-            1-5: 5 = 5xx.
+            1-5 = a class: 5 = 5xx. 100-599 = one status: 404.
 
             ```proto
             optional uint32 status_class = 5;

@@ -859,10 +859,11 @@ type Operation struct {
 	ChangedPaths []string
 	// DEPLOY: the paths its request changed, in all.
 	ChangedPathCount uint32
-	// DEPLOY: true = the machine keeps the files it deployed, which are no longer the project's:
-	// [DeployProjectRollbackDeployID] puts them back. It keeps the 3 newest versions of the files
-	// before the current one; of deploys that changed only /.env or x-pethost, whose files are the
-	// same, the newest has it.
+	// DEPLOY: true = the project can go back to the files it deployed, which are no longer its
+	// own: [DeployProjectRollbackDeployID] puts them back (a github project: deploy its
+	// GithubCommit, another commit of the same source, as [DeployProjectCommit]). The machine
+	// keeps the 3 newest versions of the files before the current one; of deploys that changed
+	// only /.env or x-pethost, whose files are the same, the newest has it.
 	FilesKept bool
 	// DEPLOY: the deploy that first deployed its files: itself when its request brought or changed
 	// files (a commit, an archive, a file other than /.env); else an earlier one, as after a
@@ -1369,9 +1370,8 @@ type Database struct {
 	Connections uint32
 	// Valkey: maxclients.
 	MaxConnections uint32
-	// The projects that reach it: [Client.CreateProject]'s [CreateProjectRequest.LinkDatabases] or
-	// [Client.LinkDatabase] linked them. Each signs in as the apps' user (connection), but those
-	// of OwnUserProjects.
+	// The projects linked to it. Each signs in as the apps' user (connection), but those of
+	// OwnUserProjects.
 	LinkedProjects []string
 	Connection     *DatabaseConnection
 	// The service of [Project.Services] that runs the database.
@@ -1381,11 +1381,11 @@ type Database struct {
 	// The console, for OpenTerminal in Service: psql or mariadb signed in as the superuser, or
 	// valkey-cli.
 	ConsoleCommand []string
-	// Of LinkedProjects, those linked with [DatabaseLinkRequest.OwnUser] ([DatabaseLinkRequest]):
-	// each signs in as a user of its own, to a database of its own, both named as it, with the
-	// password in its /.env. The others sign in as the apps' user, `app` (a Valkey's `default`),
-	// whether [CreateProjectRequest.LinkDatabases] or [Client.LinkDatabase] linked them; only
-	// [CreateProjectRequest.LinkDatabases] wrote how into an app's /.env.
+	// Of LinkedProjects, those for which [Client.CreateProject]'s
+	// [CreateProjectRequest.LinkDatabases] ([DatabaseLinkRequest.OwnUser]) or [Client.MoveProject]
+	// made a user: each signs in as it, to a database of its own, both named as the project, with
+	// the password in its /.env. The others sign in as the apps' user, `app` (a Valkey's
+	// `default`); [Client.LinkDatabase] wrote nothing of how into an app's /.env.
 	OwnUserProjects []string
 }
 
@@ -1421,7 +1421,7 @@ type DatabaseSummary struct {
 	ServerVersion string
 	// Its size, as in Database.
 	MemoryLimitBytes uint64
-	// Of LinkedProjects, those with [DatabaseLinkRequest.OwnUser], as in Database.
+	// Of LinkedProjects, as in Database.
 	OwnUserProjects []string
 }
 
@@ -1728,7 +1728,7 @@ type HTTPTrafficFilter struct {
 	PathContains string
 	// As [HTTPPathTraffic.PathPattern], e.g. "/recipes/*".
 	PathPattern string
-	// 1-5: 5 = 5xx.
+	// 1-5 = a class: 5 = 5xx. 100-599 = one status: 404.
 	StatusClass uint32
 
 	// What a newer API sent in this message that this version of the package has no field

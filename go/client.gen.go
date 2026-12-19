@@ -124,10 +124,10 @@ func (c *Client) GetProject(ctx context.Context, request *GetProjectRequest) (*G
 // [DatabaseLinkRequest.OwnUser], on an engine whose offer has [DatabaseEngineOffer.OwnUsers]
 // (Postgres, MariaDB; a Valkey has one user), to share a database other apps use: a user and a
 // database of its own, named as the project, which they cannot reach; all are restored
-// together. Only LinkDatabases makes one: [Client.LinkDatabase] links as the apps' user.
-// EnvPrefix "DATABASE": the machine writes DATABASE_URL, _HOST, _PORT, _USER, _PASSWORD and
-// _NAME into /.env, so no password is copied. A name /.env sets already is refused, as a
-// laptop's .env in an archive may set one: send Files with a /.env without it beside UploadID.
+// together. [Client.LinkDatabase] makes none. EnvPrefix "DATABASE": the machine writes
+// DATABASE_URL, _HOST, _PORT, _USER, _PASSWORD and _NAME into /.env, so no password is copied.
+// A name /.env sets already is refused, as a laptop's .env in an archive may set one: send
+// Files with a /.env without it beside UploadID.
 //
 // compose.yaml rules. Data lives in named volumes; all else a container writes is lost when it
 // is recreated. Project files are bind-mounted read-only. HTTP comes through the proxy, to a
@@ -462,12 +462,13 @@ func (c *Client) CreateDatabase(ctx context.Context, request *CreateDatabaseRequ
 //
 // Lets projects that exist reach a database project: inside each linked project the database
 // is the host `<database_project_id>` at its port. Takes effect at once and deploys nothing,
-// and writes nothing into a project's /.env: put [Project.Database].Connection's url there
+// and writes nothing into a project's /.env. A project it links signs in as the apps' user,
+// `app` (a Valkey's one user): put [Project.Database].Connection's url there
 // ([Client.GetProject] [GetProjectRequest.IncludeSecretValues]) with [Client.DeployProject]
-// `files`. A project it links signs in as the apps' user, `app` (a Valkey's one user), or as
-// its user of its own if [Client.CreateProject]'s [CreateProjectRequest.LinkDatabases] made it
-// one there ([DatabaseLinkRequest.OwnUser]), which nothing else makes. [CodeInvalidArgument] =
-// a project in both link and unlink. [CodeNotFound] = no such project.
+// `files`. One for which [Client.CreateProject]'s [CreateProjectRequest.LinkDatabases]
+// ([DatabaseLinkRequest.OwnUser]) or [Client.MoveProject] made a user here
+// ([Project.Database].OwnUserProjects) goes on signing in as it: leave its /.env.
+// [CodeInvalidArgument] = a project in both link and unlink. [CodeNotFound] = no such project.
 // [CodeFailedPrecondition] = DatabaseProjectID is no database; + [DatabaseLinkRefusal] = the
 // app is a database, has a service named or aliased like the database, or there are 20 links
 // already. Answers with the database's Project.

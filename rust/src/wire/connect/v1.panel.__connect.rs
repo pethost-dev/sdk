@@ -1586,9 +1586,9 @@ pub trait PanelService: Send + Sync + 'static {
     /// \<database_project_id\> from its first start (its deploy waits for one still being made).
     /// own_user, on an engine whose offer has own_users (Postgres, MariaDB; a Valkey has one user),
     /// to share a database other apps use: a user and a database of its own, named as the project,
-    /// which they cannot reach; all are restored together. Only link_databases makes one:
-    /// LinkDatabase links as the apps' user. env_prefix "DATABASE": the machine writes
-    /// DATABASE_URL, _HOST, _PORT, _USER, _PASSWORD and _NAME into /.env, so no password is copied.
+    /// which they cannot reach; all are restored together. LinkDatabase makes none. env_prefix
+    /// "DATABASE": the machine writes DATABASE_URL, _HOST, _PORT, _USER, _PASSWORD and _NAME into
+    /// /.env, so no password is copied.
     /// A name /.env sets already is refused, as a laptop's .env in an archive may set one: send
     /// `files` with a /.env without it beside `upload_id`.
     ///
@@ -2054,10 +2054,11 @@ pub trait PanelService: Send + Sync + 'static {
     > + Send;
     /// Lets projects that exist reach a database project: inside each linked project the database is
     /// the host `<database_project_id>` at its port. Takes effect at once and deploys nothing, and
-    /// writes nothing into a project's /.env: put Project.database.connection's url there (GetProject
-    /// include_secret_values) with DeployProject `files`. A project it links signs in as the apps'
-    /// user, `app` (a Valkey's one user), or as its user of its own if CreateProject's link_databases
-    /// made it one there (own_user), which nothing else makes.
+    /// writes nothing into a project's /.env. A project it links signs in as the apps' user, `app` (a
+    /// Valkey's one user): put Project.database.connection's url there (GetProject
+    /// include_secret_values) with DeployProject `files`. One for which CreateProject's
+    /// link_databases (own_user) or MoveProject made a user here (Project.database.own_user_projects)
+    /// goes on signing in as it: leave its /.env.
     /// INVALID_ARGUMENT = a project in both link and unlink. NOT_FOUND = no such project.
     /// FAILED_PRECONDITION = database_project_id is no database; + DatabaseLinkRefusal = the app is
     /// a database, has a service named or aliased like the database, or there are 20 links already.

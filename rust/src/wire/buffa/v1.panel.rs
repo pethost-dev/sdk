@@ -18626,10 +18626,11 @@ pub struct Operation {
         skip_serializing_if = "::core::option::Option::is_none"
     )]
     pub changed_path_count: ::core::option::Option<u32>,
-    /// DEPLOY: true = the machine keeps the files it deployed, which are no longer the project's:
-    /// DeployProject.rollback_deploy_id puts them back. It keeps the 3 newest versions of the files
-    /// before the current one; of deploys that changed only /.env or x-pethost, whose files are the
-    /// same, the newest has it.
+    /// DEPLOY: true = the project can go back to the files it deployed, which are no longer its own:
+    /// DeployProject.rollback_deploy_id puts them back (a github project: deploy its github_commit,
+    /// another commit of the same source, as DeployProject.commit). The machine keeps the 3 newest
+    /// versions of the files before the current one; of deploys that changed only /.env or x-pethost,
+    /// whose files are the same, the newest has it.
     ///
     /// Field 19: `files_kept`
     #[serde(
@@ -27865,8 +27866,8 @@ pub struct Database {
         skip_serializing_if = "::core::option::Option::is_none"
     )]
     pub max_connections: ::core::option::Option<u32>,
-    /// The projects that reach it: CreateProject's link_databases or LinkDatabase linked them. Each
-    /// signs in as the apps' user (connection), but those of own_user_projects.
+    /// The projects linked to it. Each signs in as the apps' user (connection), but those of
+    /// own_user_projects.
     ///
     /// Field 8: `linked_projects`
     #[serde(
@@ -27904,10 +27905,10 @@ pub struct Database {
         deserialize_with = "::buffa::json_helpers::null_as_default"
     )]
     pub console_command: ::buffa::alloc::vec::Vec<::buffa::alloc::string::String>,
-    /// Of linked_projects, those linked with own_user (DatabaseLinkRequest): each signs in as a user
-    /// of its own, to a database of its own, both named as it, with the password in its /.env. The
-    /// others sign in as the apps' user, `app` (a Valkey's `default`), whether link_databases or
-    /// LinkDatabase linked them; only link_databases wrote how into an app's /.env.
+    /// Of linked_projects, those for which CreateProject's link_databases (own_user) or MoveProject
+    /// made a user: each signs in as it, to a database of its own, both named as the project, with
+    /// the password in its /.env. The others sign in as the apps' user, `app` (a Valkey's
+    /// `default`); LinkDatabase wrote nothing of how into an app's /.env.
     ///
     /// Field 13: `own_user_projects`
     #[serde(
@@ -28748,7 +28749,7 @@ pub struct DatabaseSummary {
         skip_serializing_if = "::core::option::Option::is_none"
     )]
     pub memory_limit_bytes: ::core::option::Option<u64>,
-    /// Of linked_projects, those with own_user, as in Database.
+    /// Of linked_projects, as in Database.
     ///
     /// Field 8: `own_user_projects`
     #[serde(
@@ -40540,7 +40541,7 @@ pub struct HttpTrafficFilter {
         skip_serializing_if = "::core::option::Option::is_none"
     )]
     pub path_pattern: ::core::option::Option<::buffa::alloc::string::String>,
-    /// 1-5: 5 = 5xx.
+    /// 1-5 = a class: 5 = 5xx. 100-599 = one status: 404.
     ///
     /// Field 5: `status_class`
     #[serde(

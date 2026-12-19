@@ -937,7 +937,7 @@ pub struct Operation {
     pub changed_paths: ::std::vec::Vec<::std::string::String>,
     /// DEPLOY: the paths its request changed, in all.
     pub changed_path_count: u32,
-    /// DEPLOY: true = the machine keeps the files it deployed, which are no longer the project's: [`DeployProjectRequestVersion::RollbackDeployId`](crate::types::DeployProjectRequestVersion::RollbackDeployId) puts them back. It keeps the 3 newest versions of the files before the current one; of deploys that changed only /.env or x-pethost, whose files are the same, the newest has it.
+    /// DEPLOY: true = the project can go back to the files it deployed, which are no longer its own: [`DeployProjectRequestVersion::RollbackDeployId`](crate::types::DeployProjectRequestVersion::RollbackDeployId) puts them back (a github project: deploy its `github_commit`, another commit of the same source, as [`DeployProjectRequestVersion::Commit`](crate::types::DeployProjectRequestVersion::Commit)). The machine keeps the 3 newest versions of the files before the current one; of deploys that changed only /.env or x-pethost, whose files are the same, the newest has it.
     pub files_kept: bool,
     /// DEPLOY: the deploy that first deployed its files: itself when its request brought or changed files (a commit, an archive, a file other than /.env); else an earlier one, as after a deploy that changed only /.env or x-pethost.
     pub files_operation_id: ::std::string::String,
@@ -1400,7 +1400,7 @@ pub struct Database {
     pub connections: u32,
     /// Valkey: maxclients.
     pub max_connections: u32,
-    /// The projects that reach it: [`Client::create_project`](crate::Client::create_project)\'s `link_databases` or [`Client::link_database`](crate::Client::link_database) linked them. Each signs in as the apps\' user (connection), but those of `own_user_projects`.
+    /// The projects linked to it. Each signs in as the apps\' user (connection), but those of `own_user_projects`.
     pub linked_projects: ::std::vec::Vec<::std::string::String>,
     pub connection: ::core::option::Option<DatabaseConnection>,
     /// The service of [`Project::services`](crate::types::Project::services) that runs the database.
@@ -1409,7 +1409,7 @@ pub struct Database {
     pub volume: ::std::string::String,
     /// The console, for `OpenTerminal` in `service`: psql or mariadb signed in as the superuser, or valkey-cli.
     pub console_command: ::std::vec::Vec<::std::string::String>,
-    /// Of `linked_projects`, those linked with `own_user` ([`DatabaseLinkRequest`](crate::types::DatabaseLinkRequest)): each signs in as a user of its own, to a database of its own, both named as it, with the password in its /.env. The others sign in as the apps\' user, `app` (a Valkey's `default`), whether `link_databases` or [`Client::link_database`](crate::Client::link_database) linked them; only `link_databases` wrote how into an app's /.env.
+    /// Of `linked_projects`, those for which [`Client::create_project`](crate::Client::create_project)\'s `link_databases` (`own_user`) or [`Client::move_project`](crate::Client::move_project) made a user: each signs in as it, to a database of its own, both named as the project, with the password in its /.env. The others sign in as the apps\' user, `app` (a Valkey's `default`); [`Client::link_database`](crate::Client::link_database) wrote nothing of how into an app's /.env.
     pub own_user_projects: ::std::vec::Vec<::std::string::String>,
 }
 
@@ -1447,7 +1447,7 @@ pub struct DatabaseSummary {
     pub server_version: ::std::string::String,
     /// Its size, as in Database.
     pub memory_limit_bytes: u64,
-    /// Of `linked_projects`, those with `own_user`, as in Database.
+    /// Of `linked_projects`, as in Database.
     pub own_user_projects: ::std::vec::Vec<::std::string::String>,
 }
 
@@ -1807,7 +1807,7 @@ pub struct HttpTrafficFilter {
     pub path_contains: ::std::string::String,
     /// As [`HttpPathTraffic::path_pattern`](crate::types::HttpPathTraffic::path_pattern), e.g. \"/recipes/\*\".
     pub path_pattern: ::std::string::String,
-    /// 1-5: 5 = 5xx.
+    /// 1-5 = a class: 5 = 5xx. 100-599 = one status: 404.
     pub status_class: u32,
 }
 
